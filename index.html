@@ -61,6 +61,7 @@ ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;pa
 .nm{font-weight:600;overflow-wrap:anywhere}
 .meta{color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
 .meta span{overflow-wrap:anywhere}
+.meta .gs{flex-basis:100%;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .x{min-height:40px;width:40px;padding:0;background:none;border-color:transparent;color:var(--mut);font-size:22px;line-height:1}
 .qty{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--redk)}
 .bad{color:var(--warn);font-weight:600}
@@ -123,8 +124,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <summary>Ayarlar</summary>
     <label class="f" for="fmt">Dosya biçimi</label>
     <select id="fmt">
+      <option value="gs1">Kutudaki gibi: (01)…(21)…(17)…(10)… (her kutu bir satır)</option>
       <option value="tab">Ayrıştırılmış: Barkod; Seri No; SKT; Parti (her kutu bir satır)</option>
-      <option value="gs1">GS1 biçimi: (01)…(21)…(17)…(10)… (her kutu bir satır)</option>
       <option value="raw">Ham karekod metni (her kutu bir satır)</option>
       <option value="sum">Özet: Barkod; İlaç adı; Adet</option>
     </select>
@@ -182,14 +183,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 {
 const GS = '\x1d';
 const $ = s => document.querySelector(s);
-const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v1';
+const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v2';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
-const set = Object.assign({ fmt: 'tab', lin: false, snd: true }, store.get(SKEY, {}));
+const set = Object.assign({ fmt: 'gs1', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
+if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -346,7 +348,7 @@ function add(raw, fmt, quietDup) {
   store.set(KEY, items);
   flash('ok'); beep(1250, 110);
   const warn = o.type === 'diger' ? 'Karekod biçimi tanınmadı, ham metin olarak kaydedildi.' : !o.valid ? 'Uyarı: barkod kontrol hanesi tutmuyor.' : '';
-  msg(warn ? 'err' : 'ok', 'Sayıldı: ' + (nameOf(o.gtin) || o.gtin || o.raw), warn || [o.sn && 'Seri ' + o.sn, o.exp && 'SKT ' + expTxt(o.exp), o.lot && 'Parti ' + o.lot].filter(Boolean).join(' · '));
+  msg(warn ? 'err' : 'ok', 'Sayıldı: ' + (nameOf(o.gtin) || gs1Txt(o)), warn || (nameOf(o.gtin) ? gs1Txt(o) : o.exp ? 'SKT ' + expTxt(o.exp) : ''));
   render();
   return { st: 'new', o };
 }
@@ -380,10 +382,8 @@ function render() {
   $('#pList').innerHTML = items.length ? '<ul class="list">' + shown.map(({ o, i }) => {
     const d = expDate(o.exp), past = d && d < today;
     return '<li><div><div class="nm">' + esc(nameOf(o.gtin) || o.gtin || o.raw) + '</div><div class="meta">' +
-      (nameOf(o.gtin) ? '<span>' + esc(o.gtin) + '</span>' : '') +
-      (o.sn ? '<span>Seri ' + esc(o.sn) + '</span>' : '') +
+      '<span class="gs">' + esc(gs1Txt(o)) + '</span>' +
       (o.exp ? '<span' + (past ? ' class="bad"' : '') + '>SKT ' + esc(expTxt(o.exp)) + (past ? ' (geçmiş)' : '') + '</span>' : '') +
-      (o.lot ? '<span>Parti ' + esc(o.lot) + '</span>' : '') +
       (o.type === 'cizgi' ? '<span>Çizgi barkod</span>' : '') +
       (o.gtin && !o.valid ? '<span class="bad">Kontrol hanesi hatalı</span>' : '') +
       '</div></div><button class="x" type="button" data-i="' + i + '" aria-label="Sil">×</button></li>';
@@ -497,8 +497,8 @@ function hud(inView, newInView, note) {
 }
 function drawList() {
   $('#hList').innerHTML = sess.list.slice(0, 40).map(o =>
-    '<li><b>' + esc(nameOf(o.gtin) || o.gtin || o.raw) + '</b><span>' +
-    esc([o.sn && 'Seri ' + o.sn, o.exp && 'SKT ' + expTxt(o.exp), o.lot && 'Parti ' + o.lot].filter(Boolean).join(' · ')) + '</span></li>').join('');
+    '<li>' + (nameOf(o.gtin) ? '<b>' + esc(nameOf(o.gtin)) + '</b>' : '') + '<b>' + esc(gs1Txt(o)) + '</b><span>' +
+    esc(o.exp ? 'SKT ' + expTxt(o.exp) : '') + '</span></li>').join('');
 }
 function fit(mw, mh, cover) {
   const W = ov.clientWidth, H = ov.clientHeight;
