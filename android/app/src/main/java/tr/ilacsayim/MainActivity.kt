@@ -281,7 +281,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun shareTxtFile(name: String, text: String) {
         val dir = File(cacheDir, "paylas").apply { mkdirs() }
-        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val safe = name.replace(Regex("[\\\\/:*?\"<>|\\s]"), "_")
         val f = File(dir, safe); f.writeText(text)
         val u = FileProvider.getUriForFile(this, "tr.ilacsayim.files", f)
         val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, u)
@@ -312,7 +312,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Paylaş"))
         }
         @JavascriptInterface fun saveFile(name: String, text: String) = runOnUiThread {
-            val ok = saveToDownloads(name, text)
+            val ok = saveToDownloads(name.replace(Regex("[\\\\/:*?\"<>|]"), "_"), text)
             Toast.makeText(this@MainActivity, if (ok) "İndirilenler klasörüne kaydedildi: $name" else "Kaydedilemedi", Toast.LENGTH_LONG).show()
         }
         @JavascriptInterface fun copy(text: String) = runOnUiThread {
