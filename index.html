@@ -65,6 +65,11 @@ input[type=text],select{width:100%;min-height:48px;border:1px solid var(--line);
 .bs{font-size:13px;padding:2px 10px;border-radius:999px;margin-left:auto}
 .bs.op{background:var(--red);color:#fff}.bs.sh{background:var(--soft);color:var(--mut)}
 .bact{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}.bact button{min-height:40px;font-size:14px}
+.exh{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 4px;font-size:18px;padding:8px 12px;border-radius:10px}
+.exh span{font-size:14px;font-weight:600}
+.exh.gecti{background:var(--red);color:#fff}.exh.yak{background:#ffd400;color:#111}
+.exd{text-align:right;display:grid;justify-items:end;gap:0}.exd b{font-variant-numeric:tabular-nums}.exd small{color:var(--mut);font-size:13px}
+li.ex.gecti .exd b{color:var(--redk)}
 .tabs .tclr{order:9;margin-left:auto;color:var(--redk);font-size:14px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 ul.list{list-style:none;margin:0;padding:0}
@@ -130,10 +135,22 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="tabs" role="tablist">
     <button type="button" id="clr2Btn" class="tclr">Tümünü sil</button>
     <button type="button" role="tab" id="tList" aria-selected="true">Okunanlar</button>
-    <button type="button" role="tab" id="tSum" aria-selected="false">İlaç bazında özet</button>
+    <button type="button" role="tab" id="tSum" aria-selected="false">Özet</button>
+    <button type="button" role="tab" id="tExp" aria-selected="false">SKT</button>
   </div>
   <div id="pList"></div>
   <div id="pSum" hidden></div>
+  <div id="pExp" hidden>
+    <label class="f" for="expDays">Yaklaşan sayılsın</label>
+    <select id="expDays">
+      <option value="30">30 gün içinde</option>
+      <option value="60">60 gün içinde</option>
+      <option value="90">3 ay içinde</option>
+      <option value="180">6 ay içinde</option>
+      <option value="365">1 yıl içinde</option>
+    </select>
+    <div id="expBody"></div>
+  </div>
 
   <details>
     <summary>Ayarlar</summary>
@@ -259,47 +276,40 @@ function okDate(v) { const m = +v.slice(2, 4), d = +v.slice(4, 6); return m >= 1
 function score(fs) {
   const ais = fs.map(f => f.ai);
   if (new Set(ais).size !== ais.length) return -999;
-  return CORE.filter(a => ais.includes(a)).length * 10 - fs.length;
+  // çekirdek alanlar (01,21,17,10) en önemli; ayraçla (GS) biten alan güvenilir sayılır
+  return CORE.filter(a => ais.includes(a)).length * 10 - fs.length + fs.filter(f => f.gs).length * 5;
 }
 function parseGS1(s) {
   const memo = new Map();
-  const at = i => {
+  const all = i => {
     if (memo.has(i)) return memo.get(i);
-    let r = null;
-    if (i >= s.length) r = [];
-    else if (s[i] === GS) r = at(i + 1);
+    let out = [];
+    if (i >= s.length) out = [[]];
+    else if (s[i] === GS) out = all(i + 1);
     else {
       const a2 = s.substr(i, 2), a3 = s.substr(i, 3);
       if (FIX[a2]) {
         const v = s.substr(i + 2, FIX[a2]);
-        if (v.length === FIX[a2] && /^\d+$/.test(v) && (a2 !== '17' || okDate(v))) {
-          const rest = at(i + 2 + v.length);
-          if (rest) r = [{ ai: a2, v }, ...rest];
-        }
+        if (v.length === FIX[a2] && /^\d+$/.test(v) && (a2 !== '17' || okDate(v)))
+          out = all(i + 2 + v.length).map(r => [{ ai: a2, v }, ...r]);
       } else {
         const ai = VAR3.includes(a3) ? a3 : VAR2.includes(a2) ? a2 : null;
         if (ai) {
           const st = i + ai.length, g = s.indexOf(GS, st), max = ai[0] === '9' ? 90 : 20;
-          if (g > st) {
-            const rest = at(g + 1);
-            if (rest) r = [{ ai, v: s.slice(st, g) }, ...rest];
-          }
-          if (g < 0 || g > st) {
-            const lim = g < 0 ? s.length : g - 1;
-            for (let e = st + 1; e <= Math.min(lim, st + max); e++) {
-              const rest = at(e);
-              if (!rest) continue;
-              const c = [{ ai, v: s.slice(st, e) }, ...rest];
-              if (!r || score(c) > score(r)) r = c;
-            }
-          }
+          if (g > st) out.push(...all(g + 1).map(r => [{ ai, v: s.slice(st, g), gs: true }, ...r]));
+          const lim = g < 0 ? s.length : g - 1;
+          for (let e = st + 1; e <= Math.min(lim, st + max); e++)
+            out.push(...all(e).map(r => [{ ai, v: s.slice(st, e) }, ...r]));
         }
       }
     }
-    memo.set(i, r);
-    return r;
+    if (out.length > 400) out = out.slice(0, 400);
+    memo.set(i, out);
+    return out;
   };
-  return at(0);
+  let best = null, bs = -Infinity;
+  for (const p of all(0)) { const sc = score(p); if (sc > bs) { bs = sc; best = p; } }
+  return best;
 }
 function gtinOk(g) {
   const d = g.split('').map(Number), c = d.pop();
@@ -476,6 +486,7 @@ function render() {
     (e.lots.size ? '<span>' + e.lots.size + ' parti</span>' : '') +
     '</div></div><div class="qty">' + e.n + '</div></li>').join('') + '</ul>'
     : '<p class="empty">Henüz okunan kutu yok.</p>';
+  if (typeof renderExp === 'function') renderExp();
 }
 function editName(g) {
   $('#nmGtin').textContent = 'Barkod: ' + g;
@@ -500,12 +511,41 @@ $('#pList').addEventListener('click', e => {
   if (b.classList.contains('bdel')) { delBatch(+b.dataset.b); return; }
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
-function tab(sum) {
-  $('#tList').setAttribute('aria-selected', !sum); $('#tSum').setAttribute('aria-selected', sum);
-  $('#pList').hidden = sum; $('#pSum').hidden = !sum;
+function tab(w) {
+  [['List', 'l'], ['Sum', 's'], ['Exp', 'e']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
 }
-$('#tList').onclick = () => tab(false);
-$('#tSum').onclick = () => tab(true);
+$('#tList').onclick = () => tab('l');
+$('#tSum').onclick = () => tab('s');
+$('#tExp').onclick = () => tab('e');
+$('#expDays').value = String(set.expDays || 90);
+$('#expDays').onchange = e => { set.expDays = +e.target.value; store.set(SKEY, set); renderExp(); };
+function renderExp() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = set.expDays || 90, lim = new Date(today); lim.setDate(lim.getDate() + days);
+  const m = new Map();
+  for (const o of items) {
+    const d = expDate(o.exp); if (!d) continue;
+    const k = (o.gtin || o.raw) + '|' + o.exp;
+    const e = m.get(k) || { gtin: o.gtin, exp: o.exp, d, n: 0, lots: new Set() };
+    e.n++; if (o.lot) e.lots.add(o.lot); m.set(k, e);
+  }
+  const all = [...m.values()].sort((a, b) => a.d - b.d);
+  const past = all.filter(e => e.d < today), soon = all.filter(e => e.d >= today && e.d <= lim);
+  const left = e => { const n = Math.round((e.d - today) / 864e5); return n < 0 ? (-n) + ' gün önce geçti' : n === 0 ? 'bugün son gün' : n + ' gün kaldı'; };
+  const li = e => '<li class="ex ' + (e.d < today ? 'gecti' : 'yak') + '"><div>' + nmBtn(e.gtin) + '<div class="meta"><span>' + esc(e.gtin || '') + '</span>' +
+    (e.lots.size ? '<span>Parti ' + esc([...e.lots].join(', ')) + '</span>' : '') + '</div></div>' +
+    '<div class="exd"><b>' + esc(expTxt(e.exp)) + '</b><small>' + left(e) + '</small><span class="qty">' + e.n + '</span></div></li>';
+  const sec = (t, cls, arr, empty) => '<h3 class="exh ' + cls + '">' + t + ' <span>' + arr.reduce((a, e) => a + e.n, 0) + ' kutu</span></h3>' +
+    (arr.length ? '<ul class="list">' + arr.map(li).join('') + '</ul>' : '<p class="empty">' + empty + '</p>');
+  const alarm = past.concat(soon).reduce((a, e) => a + e.n, 0);
+  $('#tExp').textContent = 'SKT' + (alarm ? ' (' + alarm + ')' : '');
+  const noExp = items.filter(o => !o.exp).length;
+  $('#expBody').innerHTML = !items.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
+    sec('Tarihi geçenler', 'gecti', past, 'Tarihi geçmiş ilaç yok.') +
+    sec('Yaklaşanlar (' + $('#expDays').selectedOptions[0].textContent + ')', 'yak', soon, 'Bu süre içinde tarihi dolacak ilaç yok.') +
+    (noExp ? '<p class="hint">' + noExp + ' kutunun karekodunda son kullanma tarihi yok (örneğin çizgi barkod).</p>' : '');
+}
+$('#pExp').addEventListener('click', e => { const b = e.target.closest('.nmb'); if (b) editName(b.dataset.g); });
 
 /* ---------- okuyucular ---------- */
 let native = null;
@@ -968,6 +1008,18 @@ imzaKoy();
 const imzaGozcu = new MutationObserver(imzaKoy);
 imzaGozcu.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
 setInterval(imzaKoy, 3000);
+
+// eski sürümün yanlış ayrıştırdığı kayıtları ham metinden yeniden ayrıştır
+try {
+  let ch = false;
+  items = items.map(o => {
+    if (o.type !== 'kare' || !o.raw) return o;
+    const n = decode(o.raw, o.fmt);
+    if (!n || n.k === o.k) return o;
+    ch = true; return Object.assign({}, o, { gtin: n.gtin, sn: n.sn, exp: n.exp, lot: n.lot, k: n.k, valid: n.valid });
+  });
+  if (ch) { store.set(KEY, items); seen.clear(); items.forEach(o => seen.add(o.k)); }
+} catch (e) {}
 
 render();
 window.__test = { decode, parseGS1, clean, expTxt, add, buildText, get items() { return items; } };
