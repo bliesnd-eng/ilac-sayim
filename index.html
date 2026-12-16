@@ -168,6 +168,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
   <details>
     <summary>Ayarlar</summary>
+    <label class="f" for="who">Sayımı yapan kişi</label>
+    <input id="who" type="text" autocomplete="off" maxlength="30" placeholder="Örneğin Ahmet">
+    <p class="hint">Bu telefondan paylaşılan dosyaların adına yazılır (okutma-1_Ahmet_….txt). Böylece birkaç kişinin dosyaları karışmaz. Her telefonun sayımı yalnızca o telefonda tutulur.</p>
     <label class="f" for="fmt">Dosya biçimi</label>
     <select id="fmt">
       <option value="duz">Sistem şablonu: 0108…21…17…10… (her kutu bir satır)</option>
@@ -885,6 +888,8 @@ const saveSet = () => store.set(SKEY, set);
 $('#fmt').onchange = e => { set.fmt = e.target.value; saveSet(); };
 $('#lin').onchange = e => { set.lin = e.target.checked; saveSet(); };
 $('#snd').onchange = e => { set.snd = e.target.checked; saveSet(); };
+$('#who').value = set.who || '';
+$('#who').onchange = e => { set.who = e.target.value.trim(); saveSet(); };
 function namesInfo() { catNote(); }
 namesInfo();
 function loadXlsx() {
@@ -1019,7 +1024,8 @@ function openDone(bid) {
   if (!its.length) { msg('err', 'Okutma ' + b.n + ' boş', ''); return; }
   dlgB = bid;
   fileTxt = buildText(its);
-  const name = 'okutma-' + b.n + '_' + stamp(new Date()) + '.txt';
+  const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const name = 'okutma-' + b.n + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.txt';
   file = new File([fileTxt], name, { type: 'text/plain' });
   $('#dTitle').textContent = 'Okutma ' + b.n + ' hazır';
   $('#dInfo').textContent = its.length + ' kutu, ' + groups(its).length + ' çeşit ilaç · ' + name;
