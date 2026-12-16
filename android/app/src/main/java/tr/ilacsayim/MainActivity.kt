@@ -1,0 +1,321 @@
+package tr.ilacsayim
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.MediaStore
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import org.json.JSONArray
+import org.json.JSONTokener
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        const val START = "https://$HOST/index.html"
+    }
+
+    private lateinit var lic: License
+    private var web: WebView? = null
+    private var scanner: Scanner? = null
+    private var pendingLinear = false
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var photoUri: Uri? = null
+    private var webPerm: PermissionRequest? = null
+
+    private val camPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) scanner?.open(pendingLinear)
+        else Toast.makeText(this, "Kamera izni verilmedi.", Toast.LENGTH_LONG).show()
+    }
+    private val webCamPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val r = webPerm; webPerm = null
+        if (r != null) { if (ok) r.grant(r.resources) else r.deny() }
+    }
+    private val photoCamPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) launchCapture() else { fileCb?.onReceiveValue(null); fileCb = null }
+    }
+    private val takePic = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = photoUri
+        fileCb?.onReceiveValue(if (ok && u != null) arrayOf(u) else null); fileCb = null
+    }
+    private val pickFiles = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val data = res.data
+        val uris: Array<Uri>? = if (res.resultCode != RESULT_OK || data == null) null else {
+            val cd = data.clipData
+            if (cd != null) Array(cd.itemCount) { cd.getItemAt(it).uri } else data.data?.let { arrayOf(it) }
+        }
+        fileCb?.onReceiveValue(uris); fileCb = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lic = License(this)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val s = scanner; val w = web
+                when {
+                    s != null && s.isOpen -> s.close()
+                    w != null && w.canGoBack() -> w.goBack()
+                    else -> finish()
+                }
+            }
+        })
+        if (lic.valid()) startApp() else showLock(false)
+    }
+
+    // ---------------- lisans ekranı ----------------
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun showLock(early: Boolean) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(40), dp(24), dp(24))
+            setBackgroundColor(Color.WHITE)
+        }
+        fun t(s: String, size: Float, bold: Boolean = false, color: Int = 0xFF151515.toInt()) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(6), 0, dp(6)); setTextIsSelectable(true)
+        }
+        col.addView(t(if (early) "Kullanım süresini uzat" else "Kullanım süresi doldu", 24f, true, 0xFFC8102E.toInt()))
+        col.addView(t(if (early) "Yeni şifreyi girerseniz süre 1 yıl uzar." else "Uygulamayı 1 yıl daha kullanmak için şifre girin. Şifreyi almak için aşağıdaki cihaz kodunu uygulama sahibine iletin.", 16f))
+        col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
+        col.addView(t(lic.deviceCode(), 34f, true))
+        col.addView(t("Yenileme no: " + (lic.renewals() + 1), 16f, true))
+        val share = Button(this).apply {
+            text = "Cihaz kodunu gönder"
+            setOnClickListener {
+                val msg = "İlaç Sayım cihaz kodu: ${lic.deviceCode()} · Yenileme no: ${lic.renewals() + 1}"
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Cihaz kodunu gönder"))
+            }
+        }
+        col.addView(share)
+        val input = EditText(this).apply {
+            hint = "8 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 24f
+            gravity = Gravity.CENTER
+        }
+        col.addView(input)
+        val err = t("", 15f, false, 0xFFC8102E.toInt())
+        val ok = Button(this).apply {
+            text = "Aç"
+            setBackgroundColor(0xFFC8102E.toInt()); setTextColor(Color.WHITE)
+            setOnClickListener {
+                if (lic.tryUnlock(input.text.toString())) {
+                    val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry()))
+                    Toast.makeText(this@MainActivity, "Süre uzatıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
+                    startApp()
+                } else err.text = "Şifre yanlış. Cihaz kodunu ve yenileme numarasını kontrol edin."
+            }
+        }
+        col.addView(ok)
+        col.addView(err)
+        if (early) col.addView(Button(this).apply { text = "Vazgeç"; setOnClickListener { startApp() } })
+        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
+        web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
+        web = null; scanner = null
+        setContentView(ScrollView(this).apply { addView(col) })
+    }
+
+    // ---------------- uygulama ----------------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun startApp() {
+        Thread { Page.refresh(applicationContext) }.start()
+        val root = FrameLayout(this)
+        val w = WebView(this)
+        web = w
+        w.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            databaseEnabled = true
+        }
+        w.addJavascriptInterface(Bridge(), "AndroidBridge")
+        w.addJavascriptInterface(ScanBridge(), "AndroidScanner")
+        w.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? {
+                val u = req.url
+                if (u.host == HOST && (u.path == "/index.html" || u.path == "/" || u.path.isNullOrEmpty())) {
+                    val html = Page.html(applicationContext)
+                    return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
+                }
+                return null
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                val u = req.url
+                if (u.host == HOST) return false
+                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {}
+                return true
+            }
+        }
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    if (request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+                            request.grant(request.resources)
+                        else { webPerm = request; webCamPerm.launch(Manifest.permission.CAMERA) }
+                    } else request.deny()
+                }
+            }
+
+            override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null)
+                fileCb = cb
+                val accept = params.acceptTypes.joinToString(",")
+                if (params.isCaptureEnabled && accept.contains("image")) {
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) launchCapture()
+                    else photoCamPerm.launch(Manifest.permission.CAMERA)
+                    return true
+                }
+                val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE)
+                val mimes = params.acceptTypes.filter { it.contains("/") }.toTypedArray()
+                i.type = if (mimes.size == 1) mimes[0] else "*/*"
+                if (mimes.size > 1) i.putExtra(Intent.EXTRA_MIME_TYPES, mimes)
+                if (params.mode == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                try { pickFiles.launch(i) } catch (e: Exception) { fileCb = null; return false }
+                return true
+            }
+        }
+        root.addView(w, FrameLayout.LayoutParams(-1, -1))
+        val sc = Scanner(this, this,
+            send = { arr, cb ->
+                w.evaluateJavascript("window.__nCodes ? window.__nCodes(" + arr.toString() + ") : null") { r ->
+                    cb(try { JSONTokener(r).nextValue() as? String } catch (_: Exception) { null })
+                }
+            },
+            onClose = { w.evaluateJavascript("window.__nClose && window.__nClose()", null) },
+            onNew = { vibrate(60) })
+        scanner = sc
+        root.addView(sc, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
+        w.loadUrl(START)
+
+        val left = lic.daysLeft()
+        if (left <= 30) {
+            AlertDialog.Builder(this)
+                .setTitle("Kullanım süresi azaldı")
+                .setMessage("Uygulamanın kullanım süresinin dolmasına $left gün kaldı. Süreyi uzatmak için şifre girebilirsiniz.")
+                .setPositiveButton("Şifre gir") { _, _ -> showLock(true) }
+                .setNegativeButton("Sonra", null)
+                .show()
+        }
+    }
+
+    private fun launchCapture() {
+        val f = File(cacheDir, "foto_${System.currentTimeMillis()}.jpg")
+        val u = FileProvider.getUriForFile(this, "tr.ilacsayim.files", f)
+        photoUri = u
+        try { takePic.launch(u) } catch (e: Exception) { fileCb?.onReceiveValue(null); fileCb = null }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Uygulama açıkken süre dolarsa kilitle
+        if (web != null && !lic.valid()) showLock(false)
+    }
+
+    private fun vibrate(ms: Long) {
+        if (ms <= 0) return
+        try {
+            val v = getSystemService(VIBRATOR_SERVICE) as Vibrator
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            else @Suppress("DEPRECATION") v.vibrate(ms)
+        } catch (_: Exception) {}
+    }
+
+    private fun shareTxtFile(name: String, text: String) {
+        val dir = File(cacheDir, "paylas").apply { mkdirs() }
+        val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val f = File(dir, safe); f.writeText(text)
+        val u = FileProvider.getUriForFile(this, "tr.ilacsayim.files", f)
+        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, u)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri(safe, u)
+        startActivity(Intent.createChooser(i, "Paylaş"))
+    }
+
+    private fun saveToDownloads(name: String, text: String): Boolean = try {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val cv = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)!!
+            contentResolver.openOutputStream(u)!!.use { it.write(text.toByteArray()) }
+            true
+        } else {
+            val d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)!!
+            File(d, name).writeText(text); true
+        }
+    } catch (e: Exception) { false }
+
+    inner class Bridge {
+        @JavascriptInterface fun shareFile(name: String, text: String) = runOnUiThread { shareTxtFile(name, text) }
+        @JavascriptInterface fun shareText(title: String, text: String) = runOnUiThread {
+            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Paylaş"))
+        }
+        @JavascriptInterface fun saveFile(name: String, text: String) = runOnUiThread {
+            val ok = saveToDownloads(name, text)
+            Toast.makeText(this@MainActivity, if (ok) "İndirilenler klasörüne kaydedildi: $name" else "Kaydedilemedi", Toast.LENGTH_LONG).show()
+        }
+        @JavascriptInterface fun copy(text: String) = runOnUiThread {
+            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("liste", text))
+        }
+        @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }
+        @JavascriptInterface fun daysLeft(): Int = lic.daysLeft().toInt()
+        @JavascriptInterface fun renew() = runOnUiThread { showLock(true) }
+    }
+
+    inner class ScanBridge {
+        @JavascriptInterface fun open(linear: Boolean) = runOnUiThread {
+            pendingLinear = linear
+            web?.evaluateJavascript("window.__nOpen && window.__nOpen()", null)
+            if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
+                scanner?.open(linear)
+            else camPerm.launch(Manifest.permission.CAMERA)
+        }
+    }
+}

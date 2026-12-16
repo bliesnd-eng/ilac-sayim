@@ -1,0 +1,248 @@
+package tr.ilacsayim
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.util.Size
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.mlkit.vision.MlKitAnalyzer
+import androidx.camera.view.CameraController
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import com.google.mlkit.vision.barcode.BarcodeScanner
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
+
+/** Tam ekran yerel tarayıcı: CameraX önizleme + ML Kit karekod okuma. */
+@SuppressLint("ViewConstructor")
+class Scanner(
+    ctx: Context,
+    private val owner: LifecycleOwner,
+    /** Okunan kodları web uygulamasına verir, sonuç (JSON) geri döner. */
+    private val send: (JSONArray, (String?) -> Unit) -> Unit,
+    private val onClose: () -> Unit,
+    private val onNew: () -> Unit,
+) : FrameLayout(ctx) {
+
+    private val preview = PreviewView(ctx)
+    private val marks = Marks(ctx)
+    private val hNew = TextView(ctx)
+    private val hTot = TextView(ctx)
+    private val hSee = TextView(ctx)
+    private val hList = TextView(ctx)
+    private val torch = Button(ctx)
+    private var controller: LifecycleCameraController? = null
+    private var scanner: BarcodeScanner? = null
+    private val exec = Executors.newSingleThreadExecutor()
+    private var busy = false
+    private var torchOn = false
+    var isOpen = false; private set
+
+    private fun dp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
+
+    init {
+        setBackgroundColor(Color.BLACK)
+        isClickable = true
+        preview.scaleType = PreviewView.ScaleType.FIT_CENTER
+        addView(preview, LayoutParams(-1, -1))
+        addView(marks, LayoutParams(-1, -1))
+
+        val top = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(0xCC000000.toInt())
+            val pd = dp(12f).toInt(); setPadding(pd, pd, pd, pd)
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun stat(tv: TextView, label: String): LinearLayout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            tv.setTextColor(Color.WHITE); tv.textSize = 30f; tv.typeface = Typeface.DEFAULT_BOLD; tv.text = "0"
+            addView(tv)
+            addView(TextView(ctx).apply { text = label; setTextColor(0xCCFFFFFF.toInt()); textSize = 13f })
+            setPadding(0, 0, dp(24f).toInt(), 0)
+        }
+        top.addView(stat(hNew, "yeni"))
+        top.addView(stat(hTot, "toplam"))
+        top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        torch.text = "Flaş"
+        torch.setOnClickListener { toggleTorch() }
+        top.addView(torch)
+        val close = Button(ctx).apply { text = "Kapat"; setOnClickListener { close() } }
+        top.addView(close)
+        addView(top, LayoutParams(-1, -2, Gravity.TOP))
+
+        val bot = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xCC000000.toInt())
+            val pd = dp(12f).toInt(); setPadding(pd, pd, pd, pd)
+        }
+        hSee.setTextColor(Color.WHITE); hSee.textSize = 15f
+        hList.setTextColor(0xFFBBF7D0.toInt()); hList.textSize = 14f
+        bot.addView(hSee); bot.addView(hList)
+        addView(bot, LayoutParams(-1, -2, Gravity.BOTTOM))
+        visibility = GONE
+    }
+
+    fun open(linear: Boolean) {
+        if (isOpen) return
+        isOpen = true
+        visibility = VISIBLE
+        hNew.text = "0"; hSee.text = "Karekodları ekrana sığdırın. Birden fazla kutu aynı anda okunur."; hList.text = ""
+        torchOn = false; torch.text = "Flaş"
+        marks.clear()
+
+        val fm = mutableListOf(Barcode.FORMAT_DATA_MATRIX)
+        if (linear) fm += listOf(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_CODE_128)
+        val opts = BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(fm[0], *fm.drop(1).toIntArray())
+            .build()
+        val sc = BarcodeScanning.getClient(opts)
+        scanner = sc
+
+        val c = LifecycleCameraController(context)
+        c.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
+        c.imageAnalysisResolutionSelector = ResolutionSelector.Builder()
+            .setResolutionStrategy(ResolutionStrategy(Size(1920, 1080), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .build()
+        c.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
+        c.isTapToFocusEnabled = true
+        c.setImageAnalysisAnalyzer(exec, MlKitAnalyzer(listOf(sc), CameraController.COORDINATE_SYSTEM_VIEW_REFERENCED,
+            ContextCompat.getMainExecutor(context)) { result ->
+            result.getValue(sc)?.let { handle(it) }
+        })
+        c.bindToLifecycle(owner)
+        preview.controller = c
+        controller = c
+        c.torchState.observe(owner) { s ->
+            torch.visibility = if (c.cameraInfo?.hasFlashUnit() == false) GONE else VISIBLE
+            torchOn = s == 1
+            torch.text = if (torchOn) "Flaş açık" else "Flaş"
+        }
+    }
+
+    private fun fmtName(f: Int) = when (f) {
+        Barcode.FORMAT_DATA_MATRIX -> "DataMatrix"
+        Barcode.FORMAT_EAN_13 -> "EAN13"
+        Barcode.FORMAT_EAN_8 -> "EAN8"
+        Barcode.FORMAT_CODE_128 -> "Code128"
+        Barcode.FORMAT_QR_CODE -> "QRCode"
+        else -> "DataMatrix"
+    }
+
+    private fun handle(codes: List<Barcode>) {
+        if (!isOpen) return
+        val list = codes.filter { !it.rawValue.isNullOrEmpty() }
+        if (list.isEmpty()) { marks.decay(); return }
+        if (busy) return
+        busy = true
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("t", it.rawValue).put("f", fmtName(it.format))) }
+        send(arr) { res ->
+            busy = false
+            if (!isOpen || res == null) return@send
+            try {
+                val o = JSONObject(res)
+                val st = o.getJSONArray("s")
+                val now = System.currentTimeMillis()
+                var nNew = 0
+                val fresh = mutableListOf<Marks.M>()
+                list.forEachIndexed { i, b ->
+                    val s = st.optString(i)
+                    val box = b.boundingBox ?: return@forEachIndexed
+                    if (s == "new") nNew++
+                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.rawValue ?: "")
+                }
+                marks.set(fresh)
+                val seen = fresh.size
+                hNew.text = o.optInt("n").toString()
+                hTot.text = o.optInt("tot").toString()
+                hSee.text = if (seen > 0) "Ekranda $seen karekod: ${fresh.count { it.ok }} yeni, ${fresh.count { !it.ok }} önceden sayılmış"
+                else "Karekod tanınmadı, biraz yaklaştırın."
+                val last = o.optJSONArray("last")
+                if (last != null) hList.text = (0 until last.length()).joinToString("\n") { last.optString(it) }
+                if (nNew > 0) onNew()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun toggleTorch() {
+        val c = controller ?: return
+        c.enableTorch(!torchOn)
+    }
+
+    fun close() {
+        if (!isOpen) return
+        isOpen = false
+        try { controller?.enableTorch(false) } catch (_: Exception) {}
+        controller?.torchState?.removeObservers(owner)
+        controller?.clearImageAnalysisAnalyzer()
+        controller?.unbind()
+        preview.controller = null
+        controller = null
+        scanner?.close(); scanner = null
+        busy = false
+        marks.clear()
+        visibility = GONE
+        onClose()
+    }
+
+    /** Karekodların üzerine yeşil/turuncu kutular çizer. */
+    class Marks(ctx: Context) : View(ctx) {
+        data class M(val r: RectF, val ok: Boolean, val t: Long, val k: String)
+
+        private var ms = listOf<M>()
+        private val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f }
+        private val fl = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val tx = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 36f; typeface = Typeface.DEFAULT_BOLD }
+
+        fun set(fresh: List<M>) {
+            val now = System.currentTimeMillis()
+            val keep = ms.filter { now - it.t < 700 && fresh.none { f -> f.k == it.k } }
+            ms = fresh + keep; invalidate()
+        }
+
+        fun decay() {
+            val now = System.currentTimeMillis()
+            val n = ms.filter { now - it.t < 700 }
+            if (n.size != ms.size) { ms = n; invalidate() }
+        }
+
+        fun clear() { ms = listOf(); invalidate() }
+
+        override fun onDraw(c: Canvas) {
+            for (m in ms) {
+                val col = if (m.ok) 0xFF22C55E.toInt() else 0xFFF59E0B.toInt()
+                val r = RectF(m.r); val pad = maxOf(10f, r.width() * 0.12f); r.inset(-pad, -pad)
+                fl.color = if (m.ok) 0x3822C55E else 0x2EF59E0B
+                st.color = col
+                c.drawRoundRect(r, 14f, 14f, fl); c.drawRoundRect(r, 14f, 14f, st)
+                val lab = if (m.ok) "✓ Sayıldı" else "Zaten sayılmış"
+                val tw = tx.measureText(lab) + 20
+                val ly = if (r.top - 48 < 0) r.bottom + 4 else r.top - 48
+                fl.color = col
+                c.drawRect(r.left, ly, r.left + tw, ly + 44, fl)
+                c.drawText(lab, r.left + 10, ly + 34, tx)
+            }
+        }
+    }
+}
