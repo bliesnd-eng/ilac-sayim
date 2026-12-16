@@ -179,6 +179,12 @@ class MainActivity : AppCompatActivity() {
                     val html = Page.html(applicationContext)
                     return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
                 }
+                if (u.host == HOST) {
+                    val path = u.path ?: return null
+                    val b = Page.file(applicationContext, path)
+                        ?: return WebResourceResponse("text/plain", "utf-8", 404, "Yok", null, ByteArrayInputStream(ByteArray(0)))
+                    return WebResourceResponse(Page.mime(path), "utf-8", ByteArrayInputStream(b))
+                }
                 return null
             }
 

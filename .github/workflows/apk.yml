@@ -24,11 +24,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Web uygulamasını ekle (main dalındaki index.html)
+      - name: Web uygulamasını ekle (main dalındaki güncel site dosyaları)
         run: |
           mkdir -p android/app/src/main/assets/www
-          git show origin/main:index.html > android/app/src/main/assets/www/index.html
-          wc -c android/app/src/main/assets/www/index.html
+          git archive origin/main | tar -x -C android/app/src/main/assets/www --exclude=README.md --exclude=.nojekyll --exclude=android --exclude=.github
+          ls -la android/app/src/main/assets/www
 
       - uses: actions/setup-java@v4
         with:

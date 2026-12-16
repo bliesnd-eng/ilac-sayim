@@ -34,6 +34,51 @@ object Page {
         return s
     }
 
+    private const val BASE = "https://bliesnd-eng.github.io/ilac-sayim/"
+
+    /**
+     * Sitenin index.html dışındaki dosyaları (örn. ilaclar.json): önce yayındaki
+     * sürüm indirilip saklanır; internet yoksa saklanan ya da APK'daki kopya verilir.
+     */
+    fun file(ctx: Context, path: String): ByteArray? {
+        val rel = path.trimStart('/')
+        if (rel.isEmpty() || rel.contains("..")) return null
+        val c = File(File(ctx.filesDir, "web"), rel)
+        try {
+            val con = URL(BASE + rel).openConnection() as HttpURLConnection
+            con.connectTimeout = 5000; con.readTimeout = 30000
+            val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
+            val et = prefs.getString("etag:$rel", null)
+            if (et != null && c.exists()) con.setRequestProperty("If-None-Match", et)
+            val code = con.responseCode
+            if (code == 200) {
+                val b = con.inputStream.use { it.readBytes() }
+                c.parentFile?.mkdirs()
+                val tmp = File(c.path + ".tmp"); tmp.writeBytes(b); tmp.renameTo(c)
+                prefs.edit().putString("etag:$rel", con.getHeaderField("ETag")).apply()
+                con.disconnect()
+                return b
+            }
+            con.disconnect()
+        } catch (_: Exception) {
+        }
+        if (c.exists()) return c.readBytes()
+        return try { ctx.assets.open("www/$rel").use { it.readBytes() } } catch (_: Exception) { null }
+    }
+
+    fun mime(path: String): String = when (path.substringAfterLast('.', "").lowercase()) {
+        "json" -> "application/json"
+        "js" -> "text/javascript"
+        "css" -> "text/css"
+        "png" -> "image/png"
+        "jpg", "jpeg" -> "image/jpeg"
+        "svg" -> "image/svg+xml"
+        "wasm" -> "application/wasm"
+        "txt", "csv" -> "text/plain"
+        "html" -> "text/html"
+        else -> "application/octet-stream"
+    }
+
     /** Arka planda çağrılır. */
     fun refresh(ctx: Context) {
         try {
