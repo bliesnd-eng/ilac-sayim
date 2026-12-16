@@ -642,7 +642,7 @@ function process(res, quietDup) {
 }
 
 /* canlı kamera */
-let stream = null, busy = false, loopT = null, frameNo = 0;
+let stream = null, busy = false, loopT = null;
 async function startCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail();
   openScr('cam');
@@ -651,20 +651,12 @@ async function startCam() {
   } catch (e) { return camFail(e); }
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
-  camCaps();
+  try { const t = stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+  try { track = stream.getVideoTracks()[0]; const c = track.getCapabilities ? track.getCapabilities() : {}; torchOn = false; $('#torchBtn').hidden = !c.torch; $('#torchBtn').textContent = 'Flaş'; $('#torchBtn').classList.remove('on'); } catch (e) {}
   hud(0, 0);
-  loopT = setInterval(tick, 150);
+  loopT = setInterval(tick, 200);
 }
 let track = null, torchOn = false;
-function camCaps() {
-  track = stream.getVideoTracks()[0];
-  let c = {};
-  try { c = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
-  try { if (c.focusMode && c.focusMode.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
-  torchOn = false;
-  $('#torchBtn').hidden = !c.torch;
-  $('#torchBtn').textContent = 'Flaş';
-}
 $('#torchBtn').onclick = async () => {
   if (!track) return;
   try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $('#torchBtn').textContent = torchOn ? 'Flaş açık' : 'Flaş'; $('#torchBtn').classList.toggle('on', torchOn); } catch (e) {}
@@ -683,30 +675,15 @@ async function tick() {
   if (busy || !vid.videoWidth || mode !== 'cam') return;
   busy = true;
   try {
-    const VW = vid.videoWidth, VH = vid.videoHeight;
-    frameNo++;
-    let res;
-    if (frameNo % 3 === 0 && Math.max(VW, VH) > 1400 && (wasmOk || native)) {
-      // yakın geçiş: ortadaki %60'lık alan tam çözünürlükte (küçük/uzak karekodlar için)
-      const cw = Math.round(VW * 0.6), ch = Math.round(VH * 0.6), ox = Math.round((VW - cw) / 2), oy = Math.round((VH - ch) / 2);
-      cv.width = cw; cv.height = ch;
-      ctx.drawImage(vid, ox, oy, cw, ch, 0, 0, cw, ch);
-      res = wasmOk ? await wasmDecode(cv).catch(() => []) : await detect(cv);
-      res.forEach(r => r.pts = (r.pts || []).map(p => P(p.x + ox, p.y + oy)));
-    } else {
-      const sc = Math.min(1, 1920 / Math.max(VW, VH));
-      cv.width = Math.round(VW * sc); cv.height = Math.round(VH * sc);
-      ctx.drawImage(vid, 0, 0, cv.width, cv.height);
-      res = await detect(cv);
-      res.forEach(r => r.pts = (r.pts || []).map(p => P(p.x / sc, p.y / sc)));
-    }
-    mediaSc = 1;
+    mediaSc = Math.min(1, 1920 / Math.max(vid.videoWidth, vid.videoHeight));
+    cv.width = Math.round(vid.videoWidth * mediaSc); cv.height = Math.round(vid.videoHeight * mediaSc);
+    ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+    const res = await detect(cv);
     if (mode !== 'cam') return;
     const ms = process(res, true), now = Date.now();
-    const keep = marks.filter(m => now - m.t < 1000 && !ms.some(x => x.k === m.k));
+    const keep = marks.filter(m => now - m.t < 700 && !ms.some(x => x.k === m.k));
     marks = ms.concat(keep);
-    const inView = marks.length, newIn = marks.filter(m => m.st === 'new').length;
-    hud(inView, newIn);
+    hud(ms.length, ms.filter(m => m.st === 'new').length);
     if (ms.some(m => m.st === 'new')) drawList();
     drawMarks();
   } finally { busy = false; }
