@@ -158,6 +158,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button class="pri" id="shareBtn" type="button">Paylaş</button>
     <button id="dlBtn" type="button">Dosyayı indir</button>
     <button id="copyBtn" type="button">Metni kopyala</button>
+    <button id="txtShareBtn" type="button" hidden>Metin olarak paylaş</button>
   </div>
   <p class="hint" id="dHint"></p>
   <button id="dClose" type="button">Kapat</button>
@@ -859,26 +860,29 @@ $('#doneBtn').onclick = () => {
   try { shareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
   const canShare = !inFrame && !!navigator.share;
   $('#shareBtn').hidden = !canShare;
-  $('#shareBtn').textContent = shareFiles ? 'Paylaş (dosya)' : 'Paylaş';
+  $('#shareBtn').textContent = 'Paylaş (.txt dosyası)';
+  $('#txtShareBtn').hidden = true;
   $('#dlBtn').hidden = inFrame && !dlNs;
   $('#dHint').textContent = !canShare
     ? ($('#dlBtn').hidden ? 'Bu ekranda indirme yok: Metni kopyala ile kopyalayıp WhatsApp ya da not uygulamasına yapıştırabilirsiniz.' : 'Bu ekranda doğrudan paylaşım yok: dosyayı indirip paylaşabilir ya da metni kopyalayıp yapıştırabilirsiniz.')
-    : shareFiles ? 'Paylaş ile .txt dosyasını WhatsApp, e-posta ya da Drive\'a gönderebilirsiniz.'
-    : 'Bu tarayıcı dosya paylaşmıyor: Paylaş, listeyi mesaj metni olarak gönderir. Dosya olarak göndermek için Dosyayı indir\'i kullanın.';
+    : 'Paylaş ile .txt dosyasını WhatsApp, e-posta ya da Drive\'a gönderebilirsiniz.';
   $('#dDone').showModal();
 };
 let shareFiles = false;
 $('#shareBtn').onclick = async () => {
-  const asText = () => navigator.share({ title: file.name, text: fileTxt });
+  // Bazı tarayıcılar canShare'de "hayır" dese de dosyayı paylaşabiliyor: her zaman önce dosya olarak dene.
   try {
-    if (shareFiles) await navigator.share({ files: [file], title: file.name });
-    else await asText();
-    $('#dHint').textContent = 'Paylaşıldı.';
+    await navigator.share({ files: [file] });
+    $('#dHint').textContent = 'Dosya paylaşıldı: ' + file.name;
   } catch (e) {
     if (e.name === 'AbortError') return;
-    if (shareFiles) { try { await asText(); $('#dHint').textContent = 'Liste metin olarak paylaşıldı.'; return; } catch (e2) { if (e2.name === 'AbortError') return; } }
-    $('#dHint').textContent = 'Paylaşılamadı. Dosyayı indir ya da Metni kopyala ile devam edin.';
+    $('#dHint').textContent = 'Bu tarayıcı dosya paylaşmıyor. Dosyayı indir\'e basıp inen dosyayı WhatsApp\'tan "Belge" olarak gönderebilir ya da sayfayı Chrome ile açabilirsiniz.';
+    $('#txtShareBtn').hidden = false;
   }
+};
+$('#txtShareBtn').onclick = async () => {
+  try { await navigator.share({ title: file.name, text: fileTxt }); $('#dHint').textContent = 'Liste metin olarak paylaşıldı.'; }
+  catch (e) { if (e.name !== 'AbortError') $('#dHint').textContent = 'Paylaşılamadı.'; }
 };
 $('#dlBtn').onclick = async () => {
   if (dlNs) {
