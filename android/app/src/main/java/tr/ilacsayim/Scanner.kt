@@ -162,6 +162,7 @@ class Scanner(
             try {
                 val o = JSONObject(res)
                 val st = o.getJSONArray("s")
+                val ex = o.optJSONArray("e")
                 val now = System.currentTimeMillis()
                 var nNew = 0
                 val fresh = mutableListOf<Marks.M>()
@@ -169,7 +170,7 @@ class Scanner(
                     val s = st.optString(i)
                     val box = b.boundingBox ?: return@forEachIndexed
                     if (s == "new") nNew++
-                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.rawValue ?: "")
+                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.rawValue ?: "", ex?.optString(i) ?: "")
                 }
                 marks.set(fresh)
                 val seen = fresh.size
@@ -208,7 +209,7 @@ class Scanner(
 
     /** Karekodların üzerine yeşil/turuncu kutular çizer. */
     class Marks(ctx: Context) : View(ctx) {
-        data class M(val r: RectF, val ok: Boolean, val t: Long, val k: String)
+        data class M(val r: RectF, val ok: Boolean, val t: Long, val k: String, val exp: String = "")
 
         private var ms = listOf<M>()
         private val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f }
@@ -231,16 +232,19 @@ class Scanner(
 
         override fun onDraw(c: Canvas) {
             for (m in ms) {
-                val col = if (m.ok) 0xFF22C55E.toInt() else 0xFFF59E0B.toInt()
+                val warn = m.exp == "gecti" || m.exp == "yakin"
+                val col = if (warn) 0xFFDC2626.toInt() else if (m.ok) 0xFF22C55E.toInt() else 0xFFF59E0B.toInt()
                 val r = RectF(m.r); val pad = maxOf(10f, r.width() * 0.12f); r.inset(-pad, -pad)
-                fl.color = if (m.ok) 0x3822C55E else 0x2EF59E0B
+                fl.color = if (warn) 0x40DC2626 else if (m.ok) 0x3822C55E else 0x2EF59E0B
                 st.color = col
                 c.drawRoundRect(r, 14f, 14f, fl); c.drawRoundRect(r, 14f, 14f, st)
-                val lab = if (m.ok) "✓ Sayıldı" else "Zaten sayılmış"
+                val lab = (if (m.ok) "✓ Sayıldı" else "Zaten sayılmış") +
+                    (if (m.exp == "gecti") " · SKT geçmiş" else if (m.exp == "yakin") " · SKT yakın" else "")
                 val tw = tx.measureText(lab) + 20
                 val ly = if (r.top - 48 < 0) r.bottom + 4 else r.top - 48
                 fl.color = col
                 c.drawRect(r.left, ly, r.left + tw, ly + 44, fl)
+                tx.color = if (warn) Color.WHITE else Color.BLACK
                 c.drawText(lab, r.left + 10, ly + 34, tx)
             }
         }
