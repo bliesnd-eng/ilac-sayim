@@ -19,6 +19,7 @@ import android.provider.MediaStore
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -52,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val HOST = "appassets.androidplatform.net"
         const val START = "https://$HOST/index.html"
+        const val OWNER_WA = "905452985687"
+        const val RELEASES = "https://api.github.com/repos/bliesnd-eng/ilac-sayim/releases/latest"
     }
 
     private lateinit var lic: License
@@ -125,8 +128,20 @@ class MainActivity : AppCompatActivity() {
         }, 16f))
         col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
         col.addView(t(lic.deviceCode(), 34f, true))
+        val wa = Button(this).apply {
+            text = "WhatsApp ile uygulama sahibine gönder"
+            setBackgroundColor(0xFF25D366.toInt()); setTextColor(Color.WHITE)
+            setOnClickListener {
+                val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
+                val u = Uri.parse("https://wa.me/$OWNER_WA?text=" + Uri.encode(msg))
+                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "WhatsApp açılamadı. Cihaz kodunu 0545 298 56 87 numarasına iletin.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        col.addView(wa)
         val share = Button(this).apply {
-            text = "Cihaz kodunu gönder"
+            text = "Başka bir yolla gönder"
             setOnClickListener {
                 val msg = "İlaç Sayım cihaz kodu: ${lic.deviceCode()}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Cihaz kodunu gönder"))
@@ -244,7 +259,10 @@ class MainActivity : AppCompatActivity() {
         scanner = sc
         root.addView(sc, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        // Sayım sırasında ekran kararmasın
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         w.loadUrl(START)
+        checkUpdate()
 
         val left = lic.daysLeft()
         if (left <= 30) {
@@ -255,6 +273,46 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Sonra", null)
                 .show()
         }
+    }
+
+    /** Günde bir kez GitHub'da yeni APK sürümü var mı diye bakar. */
+    private fun checkUpdate() {
+        val prefs = getSharedPreferences("upd", MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("t", 0L) < License.DAY) return
+        Thread {
+            try {
+                val con = java.net.URL(RELEASES).openConnection() as java.net.HttpURLConnection
+                con.connectTimeout = 8000; con.readTimeout = 15000
+                con.setRequestProperty("Accept", "application/vnd.github+json")
+                if (con.responseCode != 200) return@Thread
+                val j = org.json.JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+                con.disconnect()
+                prefs.edit().putLong("t", now).apply()
+                val tag = j.optString("tag_name")
+                val m = Regex("""^apk-v1\.(\d+)$""").find(tag) ?: return@Thread
+                val code = m.groupValues[1].toInt()
+                if (code <= BuildConfig.VERSION_CODE) return@Thread
+                if (prefs.getInt("skip", 0) == code) return@Thread
+                val assets = j.optJSONArray("assets")
+                var url = j.optString("html_url")
+                if (assets != null) for (i in 0 until assets.length()) {
+                    val a = assets.getJSONObject(i)
+                    if (a.optString("name").endsWith(".apk")) url = a.optString("browser_download_url")
+                }
+                runOnUiThread {
+                    if (isFinishing) return@runOnUiThread
+                    AlertDialog.Builder(this)
+                        .setTitle("Yeni sürüm var")
+                        .setMessage("İlaç Sayım 1.$code yayımlandı (sizdeki 1.${BuildConfig.VERSION_CODE}). İndirip kurduğunuzda sayımlarınız ve şifreniz korunur.")
+                        .setPositiveButton("İndir") { _, _ -> try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {} }
+                        .setNeutralButton("Bu sürümü atla") { _, _ -> prefs.edit().putInt("skip", code).apply() }
+                        .setNegativeButton("Sonra", null)
+                        .show()
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
     }
 
     private fun launchCapture() {
