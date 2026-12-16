@@ -4,32 +4,42 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.Settings
 import java.security.MessageDigest
+import java.util.Calendar
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Kullanım süresi: ilk açılıştan itibaren 1 yıl. Süre dolunca telefona özel
- * cihaz kodu gösterilir; o koda ve yenileme sırasına göre üretilen 8 haneli
- * şifre girilince süre 1 yıl uzar.
- *
- * Şifre = HMAC-SHA256(anahtar, "CIHAZKODU|yenilemeNo") ilk 4 baytı, mod 10^8.
+ * Uygulama ilk açılışta kilitlidir. Telefona özel cihaz kodu gösterilir.
+ * Şifre 10 hanedir: YYAA (bitiş yılı ve ayı) + 6 haneli doğrulama.
+ * Doğrulama = HMAC-SHA256(anahtar, "CIHAZKODU|YYAA") ilk 4 baytı & 0x7fffffff, mod 10^6.
+ * Uygulama o ayın son günü bitene kadar açılır. Silinip yeniden kurulsa da
+ * aynı şifre aynı tarihte biter, süre uzamaz.
  */
 class License(private val ctx: Context) {
-    private val p = ctx.getSharedPreferences("lic", Context.MODE_PRIVATE)
+    private val p = ctx.getSharedPreferences("lic2", Context.MODE_PRIVATE)
 
     companion object {
-        const val YEAR = 365L * 24 * 60 * 60 * 1000
         const val DAY = 24L * 60 * 60 * 1000
         private const val B32 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-        fun code(keyHex: String, device: String, n: Int): String {
+        fun check(keyHex: String, device: String, yymm: String): String {
             val key = keyHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
             val mac = Mac.getInstance("HmacSHA256")
             mac.init(SecretKeySpec(key, "HmacSHA256"))
-            val h = mac.doFinal("$device|$n".toByteArray())
+            val h = mac.doFinal("$device|$yymm".toByteArray())
             val v = ((h[0].toLong() and 0x7f) shl 24) or ((h[1].toLong() and 0xff) shl 16) or
                 ((h[2].toLong() and 0xff) shl 8) or (h[3].toLong() and 0xff)
-            return (v % 100_000_000L).toString().padStart(8, '0')
+            return (v % 1_000_000L).toString().padStart(6, '0')
+        }
+
+        /** YYAA ayının son gününün bitişi (yerel saat). */
+        fun endOf(yymm: String): Long {
+            val y = 2000 + yymm.substring(0, 2).toInt()
+            val m = yymm.substring(2, 4).toInt()
+            val c = Calendar.getInstance()
+            c.clear(); c.set(y, m - 1, 1, 0, 0, 0)
+            c.add(Calendar.MONTH, 1)
+            return c.timeInMillis
         }
     }
 
@@ -44,17 +54,9 @@ class License(private val ctx: Context) {
         return n
     }
 
-    fun expiry(): Long {
-        var e = p.getLong("exp", 0L)
-        if (e == 0L) {
-            val start = now()
-            e = start + YEAR
-            p.edit().putLong("start", start).putLong("exp", e).apply()
-        }
-        return e
-    }
+    fun expiry(): Long = p.getLong("exp", 0L)
 
-    fun renewals(): Int = p.getInt("n", 0)
+    fun activated(): Boolean = expiry() > 0L
 
     fun valid(): Boolean = now() < expiry()
 
@@ -69,14 +71,17 @@ class License(private val ctx: Context) {
         return sb.substring(0, 4) + "-" + sb.substring(4)
     }
 
-    /** Doğruysa süreyi 1 yıl uzatır. */
-    fun tryUnlock(input: String): Boolean {
-        val digits = input.filter { it.isDigit() }
-        if (digits.length != 8) return false
-        val n = renewals() + 1
-        if (digits != code(key(), deviceCode(), n)) return false
-        val e = maxOf(now(), expiry()) + YEAR
-        p.edit().putLong("exp", e).putInt("n", n).apply()
-        return true
+    /** 0: tamam, 1: şifre yanlış, 2: şifrenin süresi geçmiş. */
+    fun tryUnlock(input: String): Int {
+        val d = input.filter { it.isDigit() }
+        if (d.length != 10) return 1
+        val yymm = d.substring(0, 4)
+        val m = yymm.substring(2).toInt()
+        if (m !in 1..12) return 1
+        if (d.substring(4) != check(key(), deviceCode(), yymm)) return 1
+        val e = endOf(yymm)
+        if (e <= now()) return 2
+        if (e > expiry()) p.edit().putLong("exp", e).apply()
+        return 0
     }
 }

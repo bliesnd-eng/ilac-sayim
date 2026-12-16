@@ -116,21 +116,25 @@ class MainActivity : AppCompatActivity() {
             text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(6), 0, dp(6)); setTextIsSelectable(true)
         }
-        col.addView(t(if (early) "Kullanım süresini uzat" else "Kullanım süresi doldu", 24f, true, 0xFFC8102E.toInt()))
-        col.addView(t(if (early) "Yeni şifreyi girerseniz süre 1 yıl uzar." else "Uygulamayı 1 yıl daha kullanmak için şifre girin. Şifreyi almak için aşağıdaki cihaz kodunu uygulama sahibine iletin.", 16f))
+        val first = !lic.activated()
+        col.addView(t(when { early -> "Kullanım süresini uzat"; first -> "Uygulamayı etkinleştir"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
+        col.addView(t(when {
+            early -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
+            first -> "Uygulamayı kullanmak için şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
+            else -> "Uygulamayı kullanmaya devam etmek için yeni şifre girin. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
+        }, 16f))
         col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
         col.addView(t(lic.deviceCode(), 34f, true))
-        col.addView(t("Yenileme no: " + (lic.renewals() + 1), 16f, true))
         val share = Button(this).apply {
             text = "Cihaz kodunu gönder"
             setOnClickListener {
-                val msg = "İlaç Sayım cihaz kodu: ${lic.deviceCode()} · Yenileme no: ${lic.renewals() + 1}"
+                val msg = "İlaç Sayım cihaz kodu: ${lic.deviceCode()}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Cihaz kodunu gönder"))
             }
         }
         col.addView(share)
         val input = EditText(this).apply {
-            hint = "8 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 24f
+            hint = "10 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 24f
             gravity = Gravity.CENTER
         }
         col.addView(input)
@@ -139,11 +143,15 @@ class MainActivity : AppCompatActivity() {
             text = "Aç"
             setBackgroundColor(0xFFC8102E.toInt()); setTextColor(Color.WHITE)
             setOnClickListener {
-                if (lic.tryUnlock(input.text.toString())) {
-                    val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry()))
-                    Toast.makeText(this@MainActivity, "Süre uzatıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
-                    startApp()
-                } else err.text = "Şifre yanlış. Cihaz kodunu ve yenileme numarasını kontrol edin."
+                when (lic.tryUnlock(input.text.toString())) {
+                    0 -> {
+                        val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000))
+                        Toast.makeText(this@MainActivity, "Uygulama açıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
+                        startApp()
+                    }
+                    2 -> err.text = "Bu şifrenin süresi geçmiş. Yeni şifre isteyin."
+                    else -> err.text = "Şifre yanlış. Cihaz kodunu kontrol edin."
+                }
             }
         }
         col.addView(ok)
