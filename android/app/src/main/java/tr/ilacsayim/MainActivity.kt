@@ -182,7 +182,6 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun startApp() {
-        Thread { Page.refresh(applicationContext) }.start()
         val root = FrameLayout(this)
         val w = WebView(this)
         web = w

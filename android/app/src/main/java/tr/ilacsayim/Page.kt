@@ -16,9 +16,17 @@ object Page {
 
     private fun cache(ctx: Context) = File(ctx.filesDir, "live.html")
 
+    /**
+     * Açılışta önce yayındaki sürüm kısa bir süre denenir (değişmediyse sunucu
+     * hemen "aynı" der). İnternet yoksa telefondaki kopya, o da APK'dan eskiyse
+     * APK'daki kopya açılır.
+     */
     fun html(ctx: Context): String {
+        refresh(ctx, 3000, 8000)
         val c = cache(ctx)
-        val base = if (c.exists() && c.length() > 10000) c.readText() else
+        val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
+        val cacheOk = c.exists() && c.length() > 10000 && prefs.getInt("ver", 0) >= BuildConfig.VERSION_CODE
+        val base = if (cacheOk) c.readText() else
             ctx.assets.open("www/index.html").bufferedReader().use { it.readText() }
         return patch(ctx, base)
     }
@@ -80,21 +88,24 @@ object Page {
     }
 
     /** Arka planda çağrılır. */
-    fun refresh(ctx: Context) {
+    fun refresh(ctx: Context, connectMs: Int = 8000, readMs: Int = 30000) {
         try {
             val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
             val con = URL(LIVE).openConnection() as HttpURLConnection
-            con.connectTimeout = 8000; con.readTimeout = 30000
+            con.connectTimeout = connectMs; con.readTimeout = readMs
             con.useCaches = false
             val et = prefs.getString("etag", null)
-            if (et != null && cache(ctx).exists()) con.setRequestProperty("If-None-Match", et)
-            if (con.responseCode == 200) {
+            val fresh = cache(ctx).exists() && prefs.getInt("ver", 0) >= BuildConfig.VERSION_CODE
+            if (et != null && fresh) con.setRequestProperty("If-None-Match", et)
+            val rc = con.responseCode
+            if (rc == 304) prefs.edit().putInt("ver", BuildConfig.VERSION_CODE).apply()
+            if (rc == 200) {
                 val body = con.inputStream.bufferedReader().use { it.readText() }
                 if (body.length > 10000 && body.contains("</html>")) {
                     val tmp = File(ctx.filesDir, "live.tmp")
                     tmp.writeText(body)
                     tmp.renameTo(cache(ctx))
-                    prefs.edit().putString("etag", con.getHeaderField("ETag")).apply()
+                    prefs.edit().putString("etag", con.getHeaderField("ETag")).putInt("ver", BuildConfig.VERSION_CODE).apply()
                 }
             }
             con.disconnect()
