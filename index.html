@@ -74,7 +74,6 @@ li.ex.gecti .exd b{color:var(--redk)}
 .gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px}
 .gh .nmb{font-size:16px}.gc{color:var(--mut);font-size:14px;white-space:nowrap}
 .grp ul.list li{padding:8px 0}
-.prlink{font-size:.8rem;margin-left:.4rem;color:inherit;opacity:.8}
 .prtot{background:var(--red);color:#fff;border-radius:12px;padding:14px 16px;margin:14px 0 6px;display:grid;gap:2px}
 .prtot b{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.prtot small{opacity:.9}
 .prq{font-size:16px;white-space:nowrap}
@@ -209,9 +208,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <h2>İlaç adı</h2>
   <p id="nmGtin" class="hint"></p>
   <input id="nmIn" type="text" autocomplete="off" placeholder="Örneğin GAVISCON">
-  <label class="hint" for="nmPr">Kutu fiyatı (TL)</label>
-  <input id="nmPr" type="text" inputmode="decimal" autocomplete="off" placeholder="Örneğin 125,50">
-  <p class="hint">Bu barkoddaki bütün kutular bu ad ve fiyatla yazılır, bu cihazda hatırlanır.</p>
+  <p class="hint">Bu barkoddaki bütün kutular bu adla yazılır ve ad bu cihazda hatırlanır.</p>
   <div class="row"><button id="nmNo" type="button">Vazgeç</button><button class="pri" id="nmSave" type="button">Kaydet</button></div>
 </div></dialog>
 
@@ -252,8 +249,7 @@ const store = {
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
 const CKEY = 'ilacSayim.cat.v1';
-const PKEY = 'ilacSayim.prices.v1';
-let cat = {}, catInfo = null, base = {}, baseInfo = null, prices = store.get(PKEY, {});
+let cat = {}, catInfo = null, base = {}, baseInfo = null;
 (() => { const c = store.get(CKEY, null); if (c && c.d) { cat = c.d; catInfo = c.info; } })();
 const catReady = fetch('ilaclar.json').then(r => r.ok ? r.json() : null).then(j => {
   if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); if (typeof catNote === 'function') catNote(); }
@@ -371,7 +367,7 @@ function expTxt(v) {
 }
 function expDate(v) { if (!v) return null; const y = 2000 + +v.slice(0, 2), m = +v.slice(2, 4); let d = +v.slice(4, 6) || new Date(y, m, 0).getDate(); return new Date(y, m - 1, d); }
 function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || (cat[g] && cat[g][0]) || (base[g] && base[g][0]) || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
-function priceOf(g) { if (g && prices[g] > 0) return prices[g]; const c = g && cat[g]; return c && typeof c[1] === 'number' && c[1] > 0 ? c[1] : null; }
+function priceOf(g) { const c = g && cat[g]; return c && typeof c[1] === 'number' && c[1] > 0 ? c[1] : null; }
 const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
 function plainTxt(o) {
   if (o.type !== 'kare') return o.gtin && o.type === 'cizgi' ? o.raw : o.raw.split(GS).join('');
@@ -481,7 +477,9 @@ function nmBtn(g) {
   if (!g) return '<div class="nm">Tanınmayan kod</div>';
   return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : 'Adı bilinmiyor · ' + esc(g) + ' (ad yaz)') + '</button>';
 }
+function prTabSync() { const has = Object.values(cat).some(x => x && x[1] > 0); $('#tPr').hidden = !has; if (!has && !$('#pPr').hidden) tab('l'); }
 function render() {
+  prTabSync();
   const gs = groups();
   $('#nKind').textContent = items.length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -523,14 +521,10 @@ function render() {
 function editName(g) {
   $('#nmGtin').textContent = 'Barkod: ' + g;
   $('#nmIn').value = nameOf(g);
-  const p0 = priceOf(g); $('#nmPr').value = p0 ? String(p0).replace('.', ',') : '';
   $('#dName').showModal(); $('#nmIn').focus();
   $('#nmSave').onclick = () => {
     const v = $('#nmIn').value.trim();
     if (v && v.toLocaleUpperCase('tr-TR') !== ((cat[g] && cat[g][0]) || (base[g] && base[g][0]) || '').toLocaleUpperCase('tr-TR')) names[g] = v.toLocaleUpperCase('tr-TR'); else if (!v || names[g]) delete names[g];
-    const pv = $('#nmPr').value.trim(), pn = pv ? num(pv) : 0;
-    if (pn > 0) prices[g] = pn; else delete prices[g];
-    store.set(PKEY, prices);
     if (typeof renderPr === 'function') renderPr();
     store.set(NKEY, names); namesInfo(); render(); if (typeof drawList === 'function') drawList();
     $('#dName').close();
@@ -567,8 +561,8 @@ function renderPr() {
   const miss = gs.filter(e => !e.p).reduce((a, e) => a + e.n, 0);
   $('#prBody').innerHTML = !list.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
     '<div class="prtot"><span>Toplam tutar</span><b>' + tl(tot) + '</b><small>' + list.length + ' kutu, ' + gs.length + ' çeşit' + (miss ? ' · ' + miss + ' kutunun fiyatı bilinmiyor' : '') + '</small></div>' +
-    '<ul class="list">' + gs.map(e => '<li><div>' + nmBtn(e.g) + '<div class="meta"><span>' + e.n + ' kutu × ' + (e.p ? tl(e.p) : 'fiyat yok') + '</span> <a class="prlink" target="_blank" rel="noopener" href="https://ilacfiyati.com/tum-urunler?q=' + encodeURIComponent(e.g.replace(/^0/, '')) + '">İnternette fiyatına bak</a></div></div><div class="qty prq">' + (e.p ? tl(e.p * e.n) : '—') + '</div></li>').join('') + '</ul>' +
-    '<p class="hint">' + (catInfo && Object.values(cat).some(x => x[1] > 0) ? 'Fiyatlar: ' + esc(catInfo.src || '') + (catInfo.date ? ' (' + esc(catInfo.date) + ')' : '') + '. ' : '') + 'Fiyatı olmayan ilacın yanındaki bağlantıdan internette fiyatına bakıp ilacın adına dokunarak kutu fiyatını yazabilirsiniz; fiyat bu cihazda hatırlanır. Fiyat içeren bir Excel listeniz varsa Ayarlar\'dan yükleyebilirsiniz.</p>';
+    '<ul class="list">' + gs.map(e => '<li><div>' + nmBtn(e.g) + '<div class="meta"><span>' + e.n + ' kutu × ' + (e.p ? tl(e.p) : 'fiyat yok') + '</span></div></div><div class="qty prq">' + (e.p ? tl(e.p * e.n) : '—') + '</div></li>').join('') + '</ul>' +
+    '<p class="hint">' + (catInfo && Object.values(cat).some(x => x[1] > 0) ? 'Fiyatlar: ' + esc(catInfo.src || '') + (catInfo.date ? ' (' + esc(catInfo.date) + ')' : '') + '. ' : '') + 'Fiyatlar, Ayarlar\'dan yüklediğiniz Excel listesinden gelir.</p>';
 }
 $('#expDays').value = String(set.expDays || 90);
 $('#expDays').onchange = e => { set.expDays = +e.target.value; store.set(SKEY, set); renderExp(); };
