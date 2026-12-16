@@ -62,7 +62,7 @@ ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;pa
 .meta{color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
 .meta span{overflow-wrap:anywhere}
 .nmb{all:unset;cursor:pointer;font-weight:600;overflow-wrap:anywhere;display:block;min-height:28px}
-.nmb.none{color:var(--redk);font-weight:600}
+.nmb.none{color:var(--mut);font-weight:500;font-size:14px}
 .nmb:focus-visible{outline:3px solid var(--red)}
 .meta .gs{flex-basis:100%;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .x{min-height:40px;width:40px;padding:0;background:none;border-color:transparent;color:var(--mut);font-size:22px;line-height:1}
@@ -127,7 +127,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <summary>Ayarlar</summary>
     <label class="f" for="fmt">Dosya biçimi</label>
     <select id="fmt">
-      <option value="isim">Sistem şablonu: İLAÇ ADI : 0108…21…17…10… (her kutu bir satır)</option>
+      <option value="duz">Sistem şablonu: 0108…21…17…10… (her kutu bir satır)</option>
+      <option value="isim">İlaç adıyla: İLAÇ ADI : 0108…21…17…10…</option>
       <option value="gs1">Kutudaki gibi: (01)…(21)…(17)…(10)… (her kutu bir satır)</option>
       <option value="tab">Ayrıştırılmış: Barkod; Seri No; SKT; Parti (her kutu bir satır)</option>
       <option value="raw">Ham karekod metni (her kutu bir satır)</option>
@@ -195,14 +196,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 {
 const GS = '\x1d';
 const $ = s => document.querySelector(s);
-const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v3';
+const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v4';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
-const set = Object.assign({ fmt: 'isim', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
+const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -365,7 +366,7 @@ function add(raw, fmt, quietDup) {
   store.set(KEY, items);
   flash('ok'); beep(1250, 110);
   const warn = o.type === 'diger' ? 'Karekod biçimi tanınmadı, ham metin olarak kaydedildi.' : !o.valid ? 'Uyarı: barkod kontrol hanesi tutmuyor.' : '';
-  msg(warn ? 'err' : 'ok', 'Sayıldı: ' + (nameOf(o.gtin) || 'adı girilmemiş ilaç'), warn || plainTxt(o));
+  msg(warn ? 'err' : 'ok', 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : ''), warn || plainTxt(o));
   render();
   return { st: 'new', o };
 }
@@ -392,7 +393,7 @@ function groups() {
 function nmBtn(g) {
   const n = nameOf(g);
   if (!g) return '<div class="nm">Tanınmayan kod</div>';
-  return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : '+ İlaç adı yaz') + '</button>';
+  return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : '+ İlaç adı (isteğe bağlı)') + '</button>';
 }
 function render() {
   const gs = groups();
@@ -534,7 +535,7 @@ function hud(inView, newInView, note) {
 }
 function drawList() {
   $('#hList').innerHTML = sess.list.slice(0, 40).map(o =>
-    '<li><b>' + esc(lineTxt(o)) + '</b><span>' +
+    '<li>' + (nameOf(o.gtin) ? '<span>' + esc(nameOf(o.gtin)) + '</span>' : '') + '<b>' + esc(plainTxt(o)) + '</b><span>' +
     esc(o.exp ? 'SKT ' + expTxt(o.exp) : '') + '</span></li>').join('');
 }
 function fit(mw, mh, cover) {
@@ -761,6 +762,7 @@ function stamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
 function buildText() {
   const hasNames = Object.keys(names).length > 0;
   if (set.fmt === 'sum') return ['Barkod;İlaç adı;Adet', ...groups().map(e => [e.gtin || e.g, nameOf(e.gtin), e.n].join(';'))].join('\r\n') + '\r\n';
+  if (set.fmt === 'duz') return items.map(plainTxt).join('\r\n') + '\r\n';
   if (set.fmt === 'isim') return items.map(lineTxt).join('\r\n') + '\r\n';
   if (set.fmt === 'gs1') return items.map(gs1Txt).join('\r\n') + '\r\n';
   if (set.fmt === 'raw') return items.map(o => o.raw.split(GS).join('<GS>')).join('\r\n') + '\r\n';
