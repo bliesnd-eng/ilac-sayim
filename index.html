@@ -185,7 +185,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="hud">
     <div class="hc"><b id="hNew">0</b><span>yeni sayıldı</span></div>
     <div class="hc"><b id="hTot">0</b><span>toplam kutu</span></div>
-    <button type="button" id="zoomBtn" class="hbtn" hidden>1x</button>
     <button type="button" id="torchBtn" class="hbtn" hidden>Flaş</button>
     <button type="button" id="scrClose">Bitti</button>
   </div>
@@ -594,7 +593,7 @@ async function startCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail();
   openScr('cam');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) { return camFail(e); }
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
@@ -602,7 +601,7 @@ async function startCam() {
   hud(0, 0);
   loopT = setInterval(tick, 150);
 }
-let track = null, torchOn = false, zoomI = 0, zooms = [];
+let track = null, torchOn = false;
 function camCaps() {
   track = stream.getVideoTracks()[0];
   let c = {};
@@ -611,23 +610,10 @@ function camCaps() {
   torchOn = false;
   $('#torchBtn').hidden = !c.torch;
   $('#torchBtn').textContent = 'Flaş';
-  zooms = [];
-  if (c.zoom && c.zoom.max > c.zoom.min) {
-    const lo = Math.max(1, c.zoom.min);
-    zooms = [lo, 1.5, 2, 3].filter((z, i) => i === 0 || (z > lo && z <= c.zoom.max));
-  }
-  zoomI = 0;
-  $('#zoomBtn').hidden = zooms.length < 2;
-  $('#zoomBtn').textContent = '1x';
 }
 $('#torchBtn').onclick = async () => {
   if (!track) return;
   try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $('#torchBtn').textContent = torchOn ? 'Flaş açık' : 'Flaş'; $('#torchBtn').classList.toggle('on', torchOn); } catch (e) {}
-};
-$('#zoomBtn').onclick = async () => {
-  if (!track || zooms.length < 2) return;
-  zoomI = (zoomI + 1) % zooms.length;
-  try { await track.applyConstraints({ advanced: [{ zoom: zooms[zoomI] }] }); $('#zoomBtn').textContent = (zoomI ? zooms[zoomI] : 1) + 'x'; } catch (e) {}
 };
 function stopCam() {
   clearInterval(loopT); loopT = null; track = null;
@@ -646,7 +632,7 @@ async function tick() {
     const VW = vid.videoWidth, VH = vid.videoHeight;
     frameNo++;
     let res;
-    if (frameNo % 2 && Math.max(VW, VH) > 1400 && (wasmOk || native)) {
+    if (frameNo % 3 === 0 && Math.max(VW, VH) > 1400 && (wasmOk || native)) {
       // yakın geçiş: ortadaki %60'lık alan tam çözünürlükte (küçük/uzak karekodlar için)
       const cw = Math.round(VW * 0.6), ch = Math.round(VH * 0.6), ox = Math.round((VW - cw) / 2), oy = Math.round((VH - ch) / 2);
       cv.width = cw; cv.height = ch;
