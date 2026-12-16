@@ -31,11 +31,14 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 #scr{position:fixed;inset:0;z-index:8;background:#000;color:#fff}
 #scr video,#scr img,#ov{position:absolute;inset:0;width:100%;height:100%}
 #scr video,#scr img{object-fit:contain}
-.hud{position:absolute;top:0;left:0;right:0;display:flex;gap:18px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 14px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0))}
+.hud{position:absolute;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 12px 14px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0))}
 .hc b{display:block;font-size:34px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 .hc:first-child b{color:#4ade80}
 .hc span{font-size:13px;opacity:.85}
-#scrClose{margin-left:auto;background:#fff;color:#111;border:0;min-width:88px}
+.hud .hc:nth-child(2){margin-right:auto}
+.hbtn{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);padding:0 12px}
+.hbtn.on{background:#ffd400;color:#111;border-color:#ffd400}
+#scrClose{background:#fff;color:#111;border:0;min-width:88px}
 .hb{position:absolute;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.85) 28%);max-height:40vh;display:flex;flex-direction:column;gap:8px}
 #hSee{margin:0;font-weight:600;font-size:15px}
 #hList{list-style:none;margin:0;padding:0;overflow:auto;max-height:24vh;display:grid;gap:4px}
@@ -181,6 +184,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <div class="hud">
     <div class="hc"><b id="hNew">0</b><span>yeni sayıldı</span></div>
     <div class="hc"><b id="hTot">0</b><span>toplam kutu</span></div>
+    <button type="button" id="zoomBtn" class="hbtn" hidden>1x</button>
+    <button type="button" id="torchBtn" class="hbtn" hidden>Flaş</button>
     <button type="button" id="scrClose">Bitti</button>
   </div>
   <div class="hb">
@@ -492,11 +497,12 @@ const wasmReady = (async () => {
     wasmOk = true;
   } catch (e) { console.warn('wasm', e); }
 })();
-async function wasmDecode(canvas) {
+async function wasmDecode(canvas, opt) {
+  opt = opt || {};
   const c = canvas.getContext('2d', { willReadFrequently: true });
   const id = c.getImageData(0, 0, canvas.width, canvas.height);
   const fm = ['DataMatrix'].concat(set.lin ? ['EAN13', 'EAN8', 'Code128'] : []);
-  const rs = await ZXingWASM.readBarcodes(id, { formats: fm, tryHarder: true, maxNumberOfSymbols: 255, textMode: 'Plain' });
+  const rs = await ZXingWASM.readBarcodes(id, { formats: fm, tryHarder: true, tryDenoise: !!opt.denoise, maxNumberOfSymbols: 255, textMode: 'Plain' });
   return rs.filter(r => r.isValid !== false && r.text).map(r => {
     const q = r.position || {};
     return { text: r.text, fmt: r.format, pts: [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft].filter(Boolean).map(p => P(p.x, p.y)) };
@@ -582,21 +588,48 @@ function process(res, quietDup) {
 }
 
 /* canlı kamera */
-let stream = null, busy = false, loopT = null;
+let stream = null, busy = false, loopT = null, frameNo = 0;
 async function startCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail();
   openScr('cam');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
   } catch (e) { return camFail(e); }
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
-  try { const t = stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+  camCaps();
   hud(0, 0);
-  loopT = setInterval(tick, 200);
+  loopT = setInterval(tick, 150);
 }
+let track = null, torchOn = false, zoomI = 0, zooms = [];
+function camCaps() {
+  track = stream.getVideoTracks()[0];
+  let c = {};
+  try { c = track.getCapabilities ? track.getCapabilities() : {}; } catch (e) {}
+  try { if (c.focusMode && c.focusMode.includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
+  torchOn = false;
+  $('#torchBtn').hidden = !c.torch;
+  $('#torchBtn').textContent = 'Flaş';
+  zooms = [];
+  if (c.zoom && c.zoom.max > c.zoom.min) {
+    const lo = Math.max(1, c.zoom.min);
+    zooms = [lo, 1.5, 2, 3].filter((z, i) => i === 0 || (z > lo && z <= c.zoom.max));
+  }
+  zoomI = 0;
+  $('#zoomBtn').hidden = zooms.length < 2;
+  $('#zoomBtn').textContent = '1x';
+}
+$('#torchBtn').onclick = async () => {
+  if (!track) return;
+  try { await track.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; $('#torchBtn').textContent = torchOn ? 'Flaş açık' : 'Flaş'; $('#torchBtn').classList.toggle('on', torchOn); } catch (e) {}
+};
+$('#zoomBtn').onclick = async () => {
+  if (!track || zooms.length < 2) return;
+  zoomI = (zoomI + 1) % zooms.length;
+  try { await track.applyConstraints({ advanced: [{ zoom: zooms[zoomI] }] }); $('#zoomBtn').textContent = (zoomI ? zooms[zoomI] : 1) + 'x'; } catch (e) {}
+};
 function stopCam() {
-  clearInterval(loopT); loopT = null;
+  clearInterval(loopT); loopT = null; track = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null; vid.srcObject = null;
 }
@@ -609,15 +642,30 @@ async function tick() {
   if (busy || !vid.videoWidth || mode !== 'cam') return;
   busy = true;
   try {
-    mediaSc = Math.min(1, 1920 / Math.max(vid.videoWidth, vid.videoHeight));
-    cv.width = Math.round(vid.videoWidth * mediaSc); cv.height = Math.round(vid.videoHeight * mediaSc);
-    ctx.drawImage(vid, 0, 0, cv.width, cv.height);
-    const res = await detect(cv);
+    const VW = vid.videoWidth, VH = vid.videoHeight;
+    frameNo++;
+    let res;
+    if (frameNo % 2 && Math.max(VW, VH) > 1400 && (wasmOk || native)) {
+      // yakın geçiş: ortadaki %60'lık alan tam çözünürlükte (küçük/uzak karekodlar için)
+      const cw = Math.round(VW * 0.6), ch = Math.round(VH * 0.6), ox = Math.round((VW - cw) / 2), oy = Math.round((VH - ch) / 2);
+      cv.width = cw; cv.height = ch;
+      ctx.drawImage(vid, ox, oy, cw, ch, 0, 0, cw, ch);
+      res = wasmOk ? await wasmDecode(cv).catch(() => []) : await detect(cv);
+      res.forEach(r => r.pts = (r.pts || []).map(p => P(p.x + ox, p.y + oy)));
+    } else {
+      const sc = Math.min(1, 1920 / Math.max(VW, VH));
+      cv.width = Math.round(VW * sc); cv.height = Math.round(VH * sc);
+      ctx.drawImage(vid, 0, 0, cv.width, cv.height);
+      res = await detect(cv);
+      res.forEach(r => r.pts = (r.pts || []).map(p => P(p.x / sc, p.y / sc)));
+    }
+    mediaSc = 1;
     if (mode !== 'cam') return;
     const ms = process(res, true), now = Date.now();
-    const keep = marks.filter(m => now - m.t < 700 && !ms.some(x => x.k === m.k));
+    const keep = marks.filter(m => now - m.t < 1000 && !ms.some(x => x.k === m.k));
     marks = ms.concat(keep);
-    hud(ms.length, ms.filter(m => m.st === 'new').length);
+    const inView = marks.length, newIn = marks.filter(m => m.st === 'new').length;
+    hud(inView, newIn);
     if (ms.some(m => m.st === 'new')) drawList();
     drawMarks();
   } finally { busy = false; }
@@ -642,11 +690,36 @@ async function readPhoto(file) {
   x.drawImage(img, 0, 0, c.width, c.height);
   mediaSc = sc;
   const found = new Map();
-  const take = rs => rs.forEach(r => { if (!found.has(r.text)) found.set(r.text, r); });
+  const take = (rs, ox, oy, k, m) => rs.forEach(r => {
+    if (k) r.pts = (r.pts || []).map(p => P((p.x + ox) * sc, (p.y + oy) * sc));
+    if (m) r.pts = (r.pts || []).map(p => P(p.x * m * sc, p.y * m * sc));
+    if (!found.has(r.text)) found.set(r.text, r);
+  });
   await nativeReady; await wasmReady;
   if (native || wasmOk) {
     take(await detect(c));
-    if (native && wasmOk) { try { take(await wasmDecode(c)); } catch (err) {} }
+    if (wasmOk) {
+      if (native) { try { take(await wasmDecode(c)); } catch (err) {} }
+      try { take(await wasmDecode(c, { denoise: true })); } catch (err) {}
+      // büyük fotoğrafta tam çözünürlüklü parçalar: küçük karekodları da yakalar
+      if (Math.max(W, H) < 2000) {
+        // küçük/sıkıştırılmış fotoğraf: 2 kat büyütüp tekrar dene
+        const u = document.createElement('canvas'), ux = u.getContext('2d', { willReadFrequently: true });
+        u.width = W * 2; u.height = H * 2; ux.imageSmoothingQuality = 'high';
+        ux.drawImage(img, 0, 0, u.width, u.height);
+        try { take(await wasmDecode(u, { denoise: true }), 0, 0, false, 0.5); } catch (err) {}
+      }
+      if (sc < 1) {
+        const t = document.createElement('canvas'), tx = t.getContext('2d', { willReadFrequently: true });
+        const tw = Math.round(W * 0.6), th = Math.round(H * 0.6);
+        for (const [fx, fy] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) {
+          const ox = Math.round((W - tw) * fx), oy = Math.round((H - th) * fy);
+          t.width = tw; t.height = th;
+          tx.drawImage(img, ox, oy, tw, th, 0, 0, tw, th);
+          try { take(await wasmDecode(t), ox, oy, true); } catch (err) {}
+        }
+      }
+    }
   } else {
     take(zxDecode(c));
     const t = document.createElement('canvas'), tx = t.getContext('2d', { willReadFrequently: true });
@@ -781,17 +854,31 @@ $('#doneBtn').onclick = () => {
   $('#dInfo').textContent = items.length + ' kutu, ' + groups().length + ' çeşit ilaç · ' + name;
   const lines = fileTxt.split('\r\n');
   $('#dPre').textContent = lines.slice(0, 40).join('\n') + (lines.length > 41 ? '\n…' : '');
-  let canShare = false;
-  try { canShare = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
-  $('#shareBtn').hidden = !canShare;
   const inFrame = !!(window.claude && claude.use);
+  shareFiles = false;
+  try { shareFiles = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) {}
+  const canShare = !inFrame && !!navigator.share;
+  $('#shareBtn').hidden = !canShare;
+  $('#shareBtn').textContent = shareFiles ? 'Paylaş (dosya)' : 'Paylaş';
   $('#dlBtn').hidden = inFrame && !dlNs;
-  $('#dHint').textContent = $('#dlBtn').hidden && !canShare ? 'Bu ekranda indirme yok: Metni kopyala ile kopyalayıp WhatsApp ya da not uygulamasına yapıştırabilirsiniz.' : canShare ? 'Paylaş ile WhatsApp, e-posta ya da Drive\'a gönderebilirsiniz.' : 'Bu ekranda doğrudan paylaşım yok: dosyayı indirip paylaşabilir ya da metni kopyalayıp yapıştırabilirsiniz.';
+  $('#dHint').textContent = !canShare
+    ? ($('#dlBtn').hidden ? 'Bu ekranda indirme yok: Metni kopyala ile kopyalayıp WhatsApp ya da not uygulamasına yapıştırabilirsiniz.' : 'Bu ekranda doğrudan paylaşım yok: dosyayı indirip paylaşabilir ya da metni kopyalayıp yapıştırabilirsiniz.')
+    : shareFiles ? 'Paylaş ile .txt dosyasını WhatsApp, e-posta ya da Drive\'a gönderebilirsiniz.'
+    : 'Bu tarayıcı dosya paylaşmıyor: Paylaş, listeyi mesaj metni olarak gönderir. Dosya olarak göndermek için Dosyayı indir\'i kullanın.';
   $('#dDone').showModal();
 };
+let shareFiles = false;
 $('#shareBtn').onclick = async () => {
-  try { await navigator.share({ files: [file], title: file.name, text: 'İlaç sayımı: ' + items.length + ' kutu' }); $('#dHint').textContent = 'Paylaşıldı.'; }
-  catch (e) { if (e.name !== 'AbortError') $('#dHint').textContent = 'Paylaşılamadı, dosyayı indirmeyi deneyin.'; }
+  const asText = () => navigator.share({ title: file.name, text: fileTxt });
+  try {
+    if (shareFiles) await navigator.share({ files: [file], title: file.name });
+    else await asText();
+    $('#dHint').textContent = 'Paylaşıldı.';
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    if (shareFiles) { try { await asText(); $('#dHint').textContent = 'Liste metin olarak paylaşıldı.'; return; } catch (e2) { if (e2.name === 'AbortError') return; } }
+    $('#dHint').textContent = 'Paylaşılamadı. Dosyayı indir ya da Metni kopyala ile devam edin.';
+  }
 };
 $('#dlBtn').onclick = async () => {
   if (dlNs) {
