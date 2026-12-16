@@ -16,6 +16,7 @@ body{margin:0;padding-bottom:120px;background:var(--bg);color:var(--ink);font:16
 button,input,select{font:inherit;color:inherit}
 button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 16px;font-weight:600;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.del{color:var(--redk);border-color:var(--redk);background:none}
 button.pri{background:var(--red);border-color:var(--red);color:#fff}
 [hidden]{display:none!important}
 header{background:var(--red);color:#fff;padding:18px 16px 20px}
@@ -58,6 +59,7 @@ input[type=text],select{width:100%;min-height:48px;border:1px solid var(--line);
 .hint{color:var(--mut);font-size:13px;margin:4px 0 0}
 .tabs{display:flex;gap:6px;margin:22px 0 6px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 10px;color:var(--mut)}
+.tabs .tclr{order:9;margin-left:auto;color:var(--redk);font-size:14px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 ul.list{list-style:none;margin:0;padding:0}
 ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
@@ -120,6 +122,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <p class="hint">USB veya Bluetooth barkod okuyucu kullanıyorsanız bu kutuya tıklayıp okutmanız yeterli.</p>
 
   <div class="tabs" role="tablist">
+    <button type="button" id="clr2Btn" class="tclr">Okunanları sil</button>
     <button type="button" role="tab" id="tList" aria-selected="true">Okunanlar</button>
     <button type="button" role="tab" id="tSum" aria-selected="false">İlaç bazında özet</button>
   </div>
@@ -161,7 +164,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button id="txtShareBtn" type="button" hidden>Metin olarak paylaş</button>
   </div>
   <p class="hint" id="dHint"></p>
-  <button id="dClose" type="button">Kapat</button>
+  <div class="row"><button id="newBtn" type="button" class="del">Okunanları sil · Yeni sayım</button><button id="dClose" type="button">Kapat</button></div>
 </div></dialog>
 
 <dialog id="dName"><div class="dlg">
@@ -811,10 +814,17 @@ function ask(title, txt, yes) {
   $('#aYes').onclick = () => { d.close(); yes(); };
 }
 $('#aNo').onclick = () => $('#dAsk').close();
-$('#clrBtn').onclick = () => ask('Tüm sayım silinsin mi?', items.length + ' kutunun kaydı bu cihazdan silinecek. Dosyayı kaydetmediyseniz önce Tamam ile kaydedin.', () => {
-  items = []; seen.clear(); dupNote.clear(); store.set(KEY, items); render();
-  msg('', 'Sayım sıfırlandı', 'Yeni sayıma başlayabilirsiniz.');
-});
+function clearAll(after) {
+  if (!items.length) { msg('', 'Silinecek okuma yok', ''); return; }
+  ask('Okunan tüm karekodlar silinsin mi?', items.length + ' kutunun kaydı bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce Tamam ile paylaşın.', () => {
+    items = []; seen.clear(); dupNote.clear(); store.set(KEY, items); render();
+    msg('', 'Sayım sıfırlandı', 'Yeni sayıma başlayabilirsiniz.');
+    if (after) after();
+  });
+}
+$('#clrBtn').onclick = () => clearAll();
+$('#clr2Btn').onclick = () => clearAll();
+$('#newBtn').onclick = () => clearAll(() => $('#dDone').close());
 
 /* ---------- Tamam: dosya oluştur, paylaş ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -859,7 +869,7 @@ $('#shareBtn').onclick = async () => {
   // Bazı tarayıcılar canShare'de "hayır" dese de dosyayı paylaşabiliyor: her zaman önce dosya olarak dene.
   try {
     await navigator.share({ files: [file] });
-    $('#dHint').textContent = 'Dosya paylaşıldı: ' + file.name;
+    $('#dHint').textContent = 'Dosya paylaşıldı: ' + file.name + '. Yeni sayıma geçmek için aşağıdan okunanları silebilirsiniz.';
   } catch (e) {
     if (e.name === 'AbortError') return;
     $('#dHint').textContent = 'Bu tarayıcı dosya paylaşmıyor. Dosyayı indir\'e basıp inen dosyayı WhatsApp\'tan "Belge" olarak gönderebilir ya da sayfayı Chrome ile açabilirsiniz.';
