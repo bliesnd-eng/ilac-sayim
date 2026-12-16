@@ -61,6 +61,9 @@ ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;pa
 .nm{font-weight:600;overflow-wrap:anywhere}
 .meta{color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums}
 .meta span{overflow-wrap:anywhere}
+.nmb{all:unset;cursor:pointer;font-weight:600;overflow-wrap:anywhere;display:block;min-height:28px}
+.nmb.none{color:var(--redk);font-weight:600}
+.nmb:focus-visible{outline:3px solid var(--red)}
 .meta .gs{flex-basis:100%;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .x{min-height:40px;width:40px;padding:0;background:none;border-color:transparent;color:var(--mut);font-size:22px;line-height:1}
 .qty{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--redk)}
@@ -124,6 +127,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <summary>Ayarlar</summary>
     <label class="f" for="fmt">Dosya biçimi</label>
     <select id="fmt">
+      <option value="isim">Sistem şablonu: İLAÇ ADI : 0108…21…17…10… (her kutu bir satır)</option>
       <option value="gs1">Kutudaki gibi: (01)…(21)…(17)…(10)… (her kutu bir satır)</option>
       <option value="tab">Ayrıştırılmış: Barkod; Seri No; SKT; Parti (her kutu bir satır)</option>
       <option value="raw">Ham karekod metni (her kutu bir satır)</option>
@@ -155,6 +159,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <button id="dClose" type="button">Kapat</button>
 </div></dialog>
 
+<dialog id="dName"><div class="dlg">
+  <h2>İlaç adı</h2>
+  <p id="nmGtin" class="hint"></p>
+  <input id="nmIn" type="text" autocomplete="off" placeholder="Örneğin GAVISCON">
+  <p class="hint">Bu barkoddaki bütün kutular bu adla yazılır ve ad bu cihazda hatırlanır.</p>
+  <div class="row"><button id="nmNo" type="button">Vazgeç</button><button class="pri" id="nmSave" type="button">Kaydet</button></div>
+</div></dialog>
+
 <dialog id="dAsk"><div class="dlg">
   <h2 id="aTitle"></h2><p id="aTxt"></p>
   <div class="row"><button id="aNo" type="button">Vazgeç</button><button class="pri" id="aYes" type="button">Evet, sil</button></div>
@@ -183,14 +195,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 {
 const GS = '\x1d';
 const $ = s => document.querySelector(s);
-const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v2';
+const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v3';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
-const set = Object.assign({ fmt: 'gs1', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
+const set = Object.assign({ fmt: 'isim', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -289,7 +301,12 @@ function expTxt(v) {
   return String(d).padStart(2, '0') + '.' + String(m).padStart(2, '0') + '.' + y;
 }
 function expDate(v) { if (!v) return null; const y = 2000 + +v.slice(0, 2), m = +v.slice(2, 4); let d = +v.slice(4, 6) || new Date(y, m, 0).getDate(); return new Date(y, m - 1, d); }
-function nameOf(g) { return g ? names[g] || names[g.replace(/^0/, '')] || '' : ''; }
+function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
+function plainTxt(o) {
+  if (o.type !== 'kare') return o.gtin && o.type === 'cizgi' ? o.raw : o.raw.split(GS).join('');
+  return '01' + o.gtin + (o.sn ? '21' + o.sn : '') + (o.exp ? '17' + o.exp : '') + (o.lot ? '10' + o.lot : '');
+}
+function lineTxt(o) { const n = nameOf(o.gtin); return (n ? n + ' : ' : '') + plainTxt(o); }
 function gs1Txt(o) {
   if (o.type !== 'kare') return o.gtin ? '(01)' + o.gtin : o.raw;
   return '(01)' + o.gtin + (o.sn ? '(21)' + o.sn : '') + (o.exp ? '(17)' + o.exp : '') + (o.lot ? '(10)' + o.lot : '');
@@ -348,7 +365,7 @@ function add(raw, fmt, quietDup) {
   store.set(KEY, items);
   flash('ok'); beep(1250, 110);
   const warn = o.type === 'diger' ? 'Karekod biçimi tanınmadı, ham metin olarak kaydedildi.' : !o.valid ? 'Uyarı: barkod kontrol hanesi tutmuyor.' : '';
-  msg(warn ? 'err' : 'ok', 'Sayıldı: ' + (nameOf(o.gtin) || gs1Txt(o)), warn || (nameOf(o.gtin) ? gs1Txt(o) : o.exp ? 'SKT ' + expTxt(o.exp) : ''));
+  msg(warn ? 'err' : 'ok', 'Sayıldı: ' + (nameOf(o.gtin) || 'adı girilmemiş ilaç'), warn || plainTxt(o));
   render();
   return { st: 'new', o };
 }
@@ -372,6 +389,11 @@ function groups() {
   }
   return [...m.values()].sort((a, b) => b.n - a.n || String(a.g).localeCompare(b.g));
 }
+function nmBtn(g) {
+  const n = nameOf(g);
+  if (!g) return '<div class="nm">Tanınmayan kod</div>';
+  return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : '+ İlaç adı yaz') + '</button>';
+}
 function render() {
   const gs = groups();
   $('#nBox').textContent = items.length;
@@ -381,8 +403,8 @@ function render() {
   const shown = showAll ? list : list.slice(0, 150);
   $('#pList').innerHTML = items.length ? '<ul class="list">' + shown.map(({ o, i }) => {
     const d = expDate(o.exp), past = d && d < today;
-    return '<li><div><div class="nm">' + esc(nameOf(o.gtin) || o.gtin || o.raw) + '</div><div class="meta">' +
-      '<span class="gs">' + esc(gs1Txt(o)) + '</span>' +
+    return '<li><div>' + nmBtn(o.gtin) + '<div class="meta">' +
+      '<span class="gs">' + esc(plainTxt(o)) + '</span>' +
       (o.exp ? '<span' + (past ? ' class="bad"' : '') + '>SKT ' + esc(expTxt(o.exp)) + (past ? ' (geçmiş)' : '') + '</span>' : '') +
       (o.type === 'cizgi' ? '<span>Çizgi barkod</span>' : '') +
       (o.gtin && !o.valid ? '<span class="bad">Kontrol hanesi hatalı</span>' : '') +
@@ -390,16 +412,31 @@ function render() {
   }).join('') + '</ul>' + (list.length > shown.length ? '<button type="button" id="more">Tümünü göster (' + list.length + ')</button>' : '')
     : '<p class="empty">Henüz okunan kutu yok.</p>';
   $('#pSum').innerHTML = gs.length ? '<ul class="list">' + gs.map(e =>
-    '<li><div><div class="nm">' + esc(nameOf(e.gtin) || e.g) + '</div><div class="meta">' +
-    (nameOf(e.gtin) ? '<span>' + esc(e.gtin) + '</span>' : '') +
+    '<li><div>' + nmBtn(e.gtin) + '<div class="meta">' +
+    '<span>' + esc(e.gtin || e.g) + '</span>' +
     (e.exp ? '<span>En yakın SKT ' + esc(expTxt(e.exp.v)) + '</span>' : '') +
     (e.lots.size ? '<span>' + e.lots.size + ' parti</span>' : '') +
     '</div></div><div class="qty">' + e.n + '</div></li>').join('') + '</ul>'
     : '<p class="empty">Henüz okunan kutu yok.</p>';
 }
+function editName(g) {
+  $('#nmGtin').textContent = 'Barkod: ' + g;
+  $('#nmIn').value = nameOf(g);
+  $('#dName').showModal(); $('#nmIn').focus();
+  $('#nmSave').onclick = () => {
+    const v = $('#nmIn').value.trim();
+    if (v) names[g] = v.toLocaleUpperCase('tr-TR'); else delete names[g];
+    store.set(NKEY, names); namesInfo(); render(); if (typeof drawList === 'function') drawList();
+    $('#dName').close();
+  };
+}
+$('#nmIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#nmSave').click(); } });
+$('#nmNo').onclick = () => $('#dName').close();
+$('#pSum').addEventListener('click', e => { const b = e.target.closest('.nmb'); if (b) editName(b.dataset.g); });
 $('#pList').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.classList.contains('nmb')) { editName(b.dataset.g); return; }
   if (b.id === 'more') { showAll = true; render(); return; }
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
@@ -497,7 +534,7 @@ function hud(inView, newInView, note) {
 }
 function drawList() {
   $('#hList').innerHTML = sess.list.slice(0, 40).map(o =>
-    '<li>' + (nameOf(o.gtin) ? '<b>' + esc(nameOf(o.gtin)) + '</b>' : '') + '<b>' + esc(gs1Txt(o)) + '</b><span>' +
+    '<li><b>' + esc(lineTxt(o)) + '</b><span>' +
     esc(o.exp ? 'SKT ' + expTxt(o.exp) : '') + '</span></li>').join('');
 }
 function fit(mw, mh, cover) {
@@ -724,6 +761,7 @@ function stamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' +
 function buildText() {
   const hasNames = Object.keys(names).length > 0;
   if (set.fmt === 'sum') return ['Barkod;İlaç adı;Adet', ...groups().map(e => [e.gtin || e.g, nameOf(e.gtin), e.n].join(';'))].join('\r\n') + '\r\n';
+  if (set.fmt === 'isim') return items.map(lineTxt).join('\r\n') + '\r\n';
   if (set.fmt === 'gs1') return items.map(gs1Txt).join('\r\n') + '\r\n';
   if (set.fmt === 'raw') return items.map(o => o.raw.split(GS).join('<GS>')).join('\r\n') + '\r\n';
   const head = ['Barkod', 'Seri No', 'SKT', 'Parti'].concat(hasNames ? ['İlaç adı'] : []).join(';');
