@@ -70,6 +70,14 @@ input[type=text],select{width:100%;min-height:48px;border:1px solid var(--line);
 .exh.gecti{background:var(--red);color:#fff}.exh.yak{background:#ffd400;color:#111}
 .exd{text-align:right;display:grid;justify-items:end;gap:0}.exd b{font-variant-numeric:tabular-nums}.exd small{color:var(--mut);font-size:13px}
 li.ex.gecti .exd b{color:var(--redk)}
+.grp{margin:4px 0 10px;border-left:4px solid var(--red);padding-left:10px}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px}
+.gh .nmb{font-size:16px}.gc{color:var(--mut);font-size:14px;white-space:nowrap}
+.grp ul.list li{padding:8px 0}
+.prtot{background:var(--red);color:#fff;border-radius:12px;padding:14px 16px;margin:14px 0 6px;display:grid;gap:2px}
+.prtot b{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.prtot small{opacity:.9}
+.prq{font-size:16px;white-space:nowrap}
+.tabs{overflow-x:auto}
 .tabs .tclr{order:9;margin-left:auto;color:var(--redk);font-size:14px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 ul.list{list-style:none;margin:0;padding:0}
@@ -137,9 +145,15 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button type="button" role="tab" id="tList" aria-selected="true">Okunanlar</button>
     <button type="button" role="tab" id="tSum" aria-selected="false">Özet</button>
     <button type="button" role="tab" id="tExp" aria-selected="false">SKT</button>
+    <button type="button" role="tab" id="tPr" aria-selected="false">Fiyat</button>
   </div>
   <div id="pList"></div>
   <div id="pSum" hidden></div>
+  <div id="pPr" hidden>
+    <label class="f" for="prScope">Hangi okumalar</label>
+    <select id="prScope"></select>
+    <div id="prBody"></div>
+  </div>
   <div id="pExp" hidden>
     <label class="f" for="expDays">Yaklaşan sayılsın</label>
     <select id="expDays">
@@ -166,7 +180,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <label class="chk"><input type="checkbox" id="lin"> Düz çizgi barkodları (EAN-13) da oku</label>
     <p class="hint">Kapalıyken yalnızca karekod okunur. Aynı kutudaki çizgi barkodun ikinci kez sayılmaması için kapalı tutmanız önerilir. Çizgi barkodda seri no olmadığından her ürün yalnızca bir kez sayılır.</p>
     <label class="chk"><input type="checkbox" id="snd" checked> Okuyunca ses ve titreşim</label>
-    <label class="f" for="namesIn">İlaç adı listesi (isteğe bağlı)</label>
+    <label class="f" for="namesIn">İlaç adı ve fiyat listesi</label>
     <input id="namesIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv">
     <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ve dosyada ilaç adları görünür.</p>
     <div class="row"><button type="button" id="undoBtn">Son okumayı geri al</button><button type="button" id="clrBtn">Tüm sayımı sil</button></div>
@@ -234,6 +248,12 @@ const store = {
 };
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
+const CKEY = 'ilacSayim.cat.v1';
+let cat = {}, catInfo = null;
+(() => { const c = store.get(CKEY, null); if (c && c.d) { cat = c.d; catInfo = c.info; } })();
+const catReady = (Object.keys(cat).length ? Promise.resolve() : fetch('ilaclar.json').then(r => r.ok ? r.json() : null).then(j => {
+  if (j && j.d && !Object.keys(cat).length) { cat = j.d; catInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); catNote(); }
+})).catch(() => {});
 const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
@@ -346,7 +366,9 @@ function expTxt(v) {
   return String(d).padStart(2, '0') + '.' + String(m).padStart(2, '0') + '.' + y;
 }
 function expDate(v) { if (!v) return null; const y = 2000 + +v.slice(0, 2), m = +v.slice(2, 4); let d = +v.slice(4, 6) || new Date(y, m, 0).getDate(); return new Date(y, m - 1, d); }
-function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
+function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || (cat[g] && cat[g][0]) || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
+function priceOf(g) { const c = g && cat[g]; return c && typeof c[1] === 'number' && c[1] > 0 ? c[1] : null; }
+const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
 function plainTxt(o) {
   if (o.type !== 'kare') return o.gtin && o.type === 'cizgi' ? o.raw : o.raw.split(GS).join('');
   return '01' + o.gtin + (o.sn ? '21' + o.sn : '') + (o.exp ? '17' + o.exp : '') + (o.lot ? '10' + o.lot : '');
@@ -445,10 +467,15 @@ function groups(list) {
   }
   return [...m.values()].sort((a, b) => b.n - a.n || String(a.g).localeCompare(b.g));
 }
+function grouped(list) {
+  const m = new Map();
+  for (const o of list) { const g = o.gtin || ''; if (!m.has(g)) m.set(g, []); m.get(g).push(o); }
+  return [...m.entries()];
+}
 function nmBtn(g) {
   const n = nameOf(g);
   if (!g) return '<div class="nm">Tanınmayan kod</div>';
-  return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : '+ İlaç adı (isteğe bağlı)') + '</button>';
+  return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : 'Adı bilinmiyor · ' + esc(g) + ' (ad yaz)') + '</button>';
 }
 function render() {
   const gs = groups();
@@ -459,7 +486,7 @@ function render() {
   $('#nBoxL').textContent = 'Okutma ' + (cb ? cb.n : ((batches[batches.length - 1] || { n: 0 }).n + 1));
   const row = (o, i) => {
     const d = expDate(o.exp), past = d && d < today;
-    return '<li><div>' + nmBtn(o.gtin) + '<div class="meta">' +
+    return '<li><div><div class="meta">' +
       '<span class="gs">' + esc(plainTxt(o)) + '</span>' +
       (o.exp ? '<span' + (past ? ' class="bad"' : '') + '>SKT ' + esc(expTxt(o.exp)) + (past ? ' (geçmiş)' : '') + '</span>' : '') +
       (o.type === 'cizgi' ? '<span>Çizgi barkod</span>' : '') +
@@ -475,7 +502,7 @@ function render() {
       '<span class="bc">' + its.length + ' kutu</span>' +
       '<span class="bs ' + (b.sharedAt ? 'sh' : 'op') + '">' + (b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : 'Devam ediyor') + '</span></summary>' +
       '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
-      (its.length ? '<ul class="list">' + lim.map(o => row(o, idx.get(o))).join('') + '</ul>' : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
+      (its.length ? grouped(lim).map(([g, arr]) => '<div class="grp"><div class="gh">' + nmBtn(g) + '<span class="gc">' + arr.length + ' kutu</span></div><ul class="list">' + arr.map(o => row(o, idx.get(o))).join('') + '</ul></div>').join('') : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
       (its.length > lim.length ? '<button type="button" id="more">Tümünü göster (' + its.length + ')</button>' : '') + '</details>';
   }).join('');
   $('#pList').innerHTML = items.length || cb ? bl : '<p class="empty">Henüz okunan kutu yok.</p>';
@@ -487,6 +514,7 @@ function render() {
     '</div></div><div class="qty">' + e.n + '</div></li>').join('') + '</ul>'
     : '<p class="empty">Henüz okunan kutu yok.</p>';
   if (typeof renderExp === 'function') renderExp();
+  if (typeof renderPr === 'function') renderPr();
 }
 function editName(g) {
   $('#nmGtin').textContent = 'Barkod: ' + g;
@@ -512,11 +540,27 @@ $('#pList').addEventListener('click', e => {
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
 function tab(w) {
-  [['List', 'l'], ['Sum', 's'], ['Exp', 'e']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
+  [['List', 'l'], ['Sum', 's'], ['Exp', 'e'], ['Pr', 'p']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
 }
 $('#tList').onclick = () => tab('l');
 $('#tSum').onclick = () => tab('s');
 $('#tExp').onclick = () => tab('e');
+$('#tPr').onclick = () => tab('p');
+$('#prScope').onchange = () => renderPr();
+$('#pPr').addEventListener('click', e => { const b = e.target.closest('.nmb'); if (b) editName(b.dataset.g); });
+function renderPr() {
+  const sel = $('#prScope'), cur = sel.value;
+  sel.innerHTML = '<option value="all">Tüm okutmalar</option>' + batches.slice().reverse().map(b => '<option value="' + b.id + '">Okutma ' + b.n + (b.sharedAt ? '' : ' (devam ediyor)') + '</option>').join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : 'all';
+  const list = sel.value === 'all' ? items : bItems(+sel.value);
+  const gs = grouped(list).map(([g, arr]) => ({ g, n: arr.length, p: priceOf(g) })).sort((a, b) => (b.p || 0) * b.n - (a.p || 0) * a.n);
+  const tot = gs.reduce((a, e) => a + (e.p ? e.p * e.n : 0), 0);
+  const miss = gs.filter(e => !e.p).reduce((a, e) => a + e.n, 0);
+  $('#prBody').innerHTML = !list.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
+    '<div class="prtot"><span>Toplam tutar</span><b>' + tl(tot) + '</b><small>' + list.length + ' kutu, ' + gs.length + ' çeşit' + (miss ? ' · ' + miss + ' kutunun fiyatı bilinmiyor' : '') + '</small></div>' +
+    '<ul class="list">' + gs.map(e => '<li><div>' + nmBtn(e.g) + '<div class="meta"><span>' + e.n + ' kutu × ' + (e.p ? tl(e.p) : 'fiyat yok') + '</span></div></div><div class="qty prq">' + (e.p ? tl(e.p * e.n) : '—') + '</div></li>').join('') + '</ul>' +
+    '<p class="hint">' + (catInfo ? 'Fiyatlar: ' + esc(catInfo.src || '') + (catInfo.date ? ' (' + esc(catInfo.date) + ')' : '') + '. Perakende satış fiyatı, KDV dahil.' : 'Fiyat listesi yüklü değil. Ayarlar\'dan TİTCK ilaç fiyat listesini (Excel) yükleyin.') + '</p>';
+}
 $('#expDays').value = String(set.expDays || 90);
 $('#expDays').onchange = e => { set.expDays = +e.target.value; store.set(SKEY, set); renderExp(); };
 function renderExp() {
@@ -838,7 +882,7 @@ const saveSet = () => store.set(SKEY, set);
 $('#fmt').onchange = e => { set.fmt = e.target.value; saveSet(); };
 $('#lin').onchange = e => { set.lin = e.target.checked; saveSet(); };
 $('#snd').onchange = e => { set.snd = e.target.checked; saveSet(); };
-function namesInfo() { const n = Object.keys(names).length; if (n) $('#namesInfo').textContent = n + ' ilaç adı yüklü. Yeni bir dosya seçerek değiştirebilirsiniz.'; }
+function namesInfo() { catNote(); }
 namesInfo();
 function loadXlsx() {
   return window.XLSX ? Promise.resolve() : new Promise((ok, no) => {
@@ -855,9 +899,45 @@ function rowName(cells) {
     .sort((x, y) => y.length - x.length)[0];
   return nm ? [g.padStart(14, '0'), nm] : null;
 }
+function num(v) {
+  if (typeof v === 'number') return v;
+  let t = String(v ?? '').replace(/[^\d.,-]/g, '');
+  if (!t) return null;
+  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (t.includes(',')) t = t.replace(',', '.');
+  const n = parseFloat(t); return isFinite(n) ? n : null;
+}
+function parseCatalog(rows) {
+  let hi = -1, cb = -1, cn = -1, cp = -1;
+  for (let i = 0; i < Math.min(rows.length, 40); i++) {
+    const r = (rows[i] || []).map(c => String(c ?? '').toLocaleUpperCase('tr-TR'));
+    const b = r.findIndex(c => /BARKOD/.test(c));
+    if (b < 0) continue;
+    hi = i; cb = b;
+    cn = r.findIndex(c => /(İLAÇ|ÜRÜN|PREPARAT).*(AD|İSM)|^ADI?$/.test(c));
+    cp = r.findIndex(c => /PERAKENDE|PSF/.test(c));
+    if (cp < 0) cp = r.findIndex(c => /FİYAT/.test(c) && !/DEPO|İMALAT|KAMU|EURO|AVRO|BİRİM|ESKİ/.test(c));
+    break;
+  }
+  const d = {};
+  rows.forEach((r, i) => {
+    if (!r || i <= hi) return;
+    let g = hi >= 0 ? String(r[cb] ?? '').replace(/\D/g, '') : '', n = hi >= 0 && cn >= 0 ? String(r[cn] ?? '').trim() : '', p = hi >= 0 && cp >= 0 ? num(r[cp]) : null;
+    if (!/^\d{8,14}$/.test(g)) { const x = rowName(r); if (!x) return; g = x[0]; n = n || x[1]; }
+    if (!n) { const x = rowName(r); n = x ? x[1] : ''; }
+    g = g.padStart(14, '0');
+    if (!d[g] && (n || p)) d[g] = [n, p];
+  });
+  return d;
+}
+function catNote() {
+  const n = Object.keys(cat).length;
+  $('#namesInfo').textContent = n ? n + ' ilaçlık liste yüklü' + (catInfo && catInfo.src ? ' (' + catInfo.src + (catInfo.date ? ', ' + catInfo.date : '') + ')' : '') + '. Güncel listeyi yükleyerek değiştirebilirsiniz.' : 'TİTCK ilaç fiyat listesini (Excel) seçerseniz ilaç adları ve fiyatlar görünür.';
+}
 $('#namesIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  const m = {};
+  e.target.value = '';
+  let d = {};
   try {
     let rows;
     if (/\.xlsx?$/i.test(f.name)) {
@@ -865,15 +945,19 @@ $('#namesIn').onchange = async e => {
       await loadXlsx();
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
       rows = [];
-      wb.SheetNames.forEach(n => rows.push(...XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false })));
+      wb.SheetNames.forEach(n => rows.push(...XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true })));
     } else {
-      rows = (await f.text()).split(/\r?\n/).map(l => l.split(/[;\t,|]/));
+      rows = (await f.text()).split(/\r?\n/).map(l => l.split(/[;\t|]/));
     }
-    for (const r of rows) { const x = rowName(r || []); if (x && !m[x[0]]) m[x[0]] = x[1]; }
+    d = parseCatalog(rows);
   } catch (err) { toast('Dosya okunamadı. İnternet bağlantısını ya da dosya biçimini kontrol edin.'); return; }
-  if (!Object.keys(m).length) { toast('Dosyada barkod ve ilaç adı bulunamadı'); return; }
-  names = m; store.set(NKEY, names); namesInfo(); render();
-  toast(Object.keys(m).length + ' ilaç adı yüklendi');
+  const n = Object.keys(d).length;
+  if (!n) { toast('Dosyada barkod bulunamadı'); return; }
+  const withP = Object.values(d).filter(x => x[1]).length;
+  cat = d; catInfo = { src: f.name, date: new Date().toLocaleDateString('tr-TR') };
+  store.set(CKEY, { d: cat, info: catInfo });
+  catNote(); render(); drawList();
+  toast(n + ' ilaç yüklendi' + (withP ? ', ' + withP + ' tanesinin fiyatı var' : ', fiyat sütunu bulunamadı'));
 };
 $('#undoBtn').onclick = () => { if (items.length) removeAt(items.length - 1); };
 function ask(title, txt, yes) {
