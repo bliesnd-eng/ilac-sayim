@@ -28,7 +28,7 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 .cnt b{display:block;font-size:48px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 .cnt span{font-size:14px;opacity:.85}
 #view{position:relative;min-height:220px;margin:16px 0 0;border-radius:16px;overflow:hidden;background:#0d0d0d;aspect-ratio:4/3;max-height:62vh;width:100%;display:grid;place-items:center;outline:4px solid transparent;transition:outline-color .15s}
-#view.ok{outline-color:var(--ok)}#view.dup{outline-color:var(--warn)}
+#view.ok{outline-color:var(--ok)}#view.dup{outline-color:var(--warn)}#view.exp{outline-color:var(--red)}#msg.exp{background:var(--red);color:#fff}#msg.exp small{color:#fff}
 #scr{position:fixed;inset:0;z-index:8;background:#000;color:#fff}
 #scr video,#scr img,#ov{position:absolute;inset:0;width:100%;height:100%}
 #scr video,#scr img{object-fit:contain}
@@ -186,6 +186,14 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <label class="f" for="namesIn">İlaç adı ve fiyat listesi</label>
     <input id="namesIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv">
     <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ve dosyada ilaç adları görünür.</p>
+    <label class="f" for="mergeBtn">Diğer telefonlardan gelen dosyalar</label>
+    <button type="button" id="mergeBtn">Okutma dosyası ekle (.txt)</button>
+    <input id="mergeIn" type="file" accept=".txt,text/plain" multiple hidden>
+    <p class="hint">Diğer kişilerin paylaştığı okutma dosyalarını seçin (birden fazla seçebilirsiniz). Her dosya ayrı bir okutma olarak eklenir; aynı kutu iki kez sayılmaz.</p>
+    <label class="f" for="bkBtn">Yedek</label>
+    <div class="row"><button type="button" id="bkBtn">Yedekle</button><button type="button" id="rsBtn">Yedeği geri yükle</button></div>
+    <input id="rsIn" type="file" accept=".json,application/json" hidden>
+    <p class="hint">Yedek dosyası bütün okutmaları, ilaç adlarını ve ayarları içerir. Geri yüklenince bu telefondaki okutmaların yerine geçer.</p>
     <div class="row"><button type="button" id="undoBtn">Son okumayı geri al</button><button type="button" id="clrBtn">Tüm sayımı sil</button></div>
   </details>
 </main>
@@ -369,6 +377,13 @@ function expTxt(v) {
   return String(d).padStart(2, '0') + '.' + String(m).padStart(2, '0') + '.' + y;
 }
 function expDate(v) { if (!v) return null; const y = 2000 + +v.slice(0, 2), m = +v.slice(2, 4); let d = +v.slice(4, 6) || new Date(y, m, 0).getDate(); return new Date(y, m - 1, d); }
+function expState(o) {
+  const d = o && expDate(o.exp); if (!d) return '';
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  if (d < t) return 'gecti';
+  const lim = new Date(t); lim.setDate(lim.getDate() + (set.expDays || 90));
+  return d <= lim ? 'yakin' : '';
+}
 function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || (cat[g] && cat[g][0]) || (base[g] && base[g][0]) || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
 function priceOf(g) { const c = g && cat[g]; return c && typeof c[1] === 'number' && c[1] > 0 ? c[1] : null; }
 const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
@@ -434,6 +449,12 @@ function add(raw, fmt, quietDup) {
   o.b = curBatch(true).id;
   seen.add(o.k); items.push(o); dupNote.set(o.k, o.t);
   store.set(KEY, items);
+  const ex = expState(o);
+  if (ex) {
+    flash('exp'); beep(300, 260, 3);
+    msg('exp', (ex === 'gecti' ? 'Son kullanma tarihi geçmiş: ' : 'Son kullanma tarihi yaklaşıyor: ') + expTxt(o.exp), 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : '') + (o.sn ? ' · Seri ' + o.sn : ''));
+    render(); return { st: 'new', o };
+  }
   flash('ok'); beep(1250, 110);
   const warn = o.type === 'diger' ? 'Karekod biçimi tanınmadı, ham metin olarak kaydedildi.' : !o.valid ? 'Uyarı: barkod kontrol hanesi tutmuyor.' : '';
   msg(warn ? 'err' : 'ok', 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : ''), warn || plainTxt(o));
@@ -505,7 +526,7 @@ function render() {
     const lim = showAll ? its : its.slice(0, 150);
     return '<details class="bt"' + (b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">Okutma ' + b.n + '</span>' +
       '<span class="bc">' + its.length + ' kutu</span>' +
-      '<span class="bs ' + (b.sharedAt ? 'sh' : 'op') + '">' + (b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : 'Devam ediyor') + '</span></summary>' +
+      '<span class="bs ' + (b.sharedAt ? 'sh' : 'op') + '">' + (b.imp ? 'Dosyadan: ' + esc(b.imp) : b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : 'Devam ediyor') + '</span></summary>' +
       '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
       (its.length ? grouped(lim).map(([g, arr]) => '<div class="grp"><div class="gh">' + nmBtn(g) + '<span class="gc">' + arr.length + ' kutu</span></div><ul class="list">' + arr.map(o => row(o, idx.get(o))).join('') + '</ul></div>').join('') : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
       (its.length > lim.length ? '<button type="button" id="more">Tümünü göster (' + its.length + ')</button>' : '') + '</details>';
@@ -705,14 +726,14 @@ function drawMarks() {
     const ps = m.pts.map(p => P(p.x / mediaSc * f.s + f.ox, p.y / mediaSc * f.s + f.oy));
     let x0 = Math.min(...ps.map(p => p.x)), x1 = Math.max(...ps.map(p => p.x)), y0 = Math.min(...ps.map(p => p.y)), y1 = Math.max(...ps.map(p => p.y));
     const pad = Math.max(6, (x1 - x0) * 0.12); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    const col = m.st === 'new' ? '#22c55e' : '#f59e0b';
-    octx.lineWidth = 4; octx.strokeStyle = col; octx.fillStyle = m.st === 'new' ? 'rgba(34,197,94,.22)' : 'rgba(245,158,11,.18)';
+    const col = m.exp ? '#ef4444' : m.st === 'new' ? '#22c55e' : '#f59e0b';
+    octx.lineWidth = 4; octx.strokeStyle = col; octx.fillStyle = m.exp ? 'rgba(239,68,68,.28)' : m.st === 'new' ? 'rgba(34,197,94,.22)' : 'rgba(245,158,11,.18)';
     octx.beginPath(); octx.roundRect ? octx.roundRect(x0, y0, x1 - x0, y1 - y0, 8) : octx.rect(x0, y0, x1 - x0, y1 - y0); octx.fill(); octx.stroke();
-    const lab = m.st === 'new' ? '✓ Sayıldı' : 'Zaten sayılmış';
+    const lab = (m.st === 'new' ? '✓ Sayıldı' : 'Zaten sayılmış') + (m.exp === 'gecti' ? ' · SKT geçmiş' : m.exp === 'yakin' ? ' · SKT yakın' : '');
     octx.font = '600 13px "Hanken Grotesk",system-ui,sans-serif';
     const tw = octx.measureText(lab).width + 12, ly = y0 - 24 < 0 ? y1 + 2 : y0 - 24;
     octx.fillStyle = col; octx.fillRect(x0, ly, tw, 22);
-    octx.fillStyle = '#000'; octx.fillText(lab, x0 + 6, ly + 16);
+    octx.fillStyle = m.exp ? '#fff' : '#000'; octx.fillText(lab, x0 + 6, ly + 16);
   }
 }
 function process(res, quietDup) {
@@ -722,7 +743,7 @@ function process(res, quietDup) {
     if (!st) continue;
     const prev = seenNow.get(st.o.k);
     if (prev) continue;
-    const mk = { pts: r.pts || [], st: st.st, k: st.o.k, t: now };
+    const mk = { pts: r.pts || [], st: st.st, k: st.o.k, t: now, exp: expState(st.o) };
     // aynı kutu bu oturumda az önce yeni sayıldıysa yeşil kalsın
     if (mode === 'cam' && st.st === 'dup' && sess.keys && sess.keys.get(st.o.k) > now - 4000) mk.st = 'new';
     seenNow.set(st.o.k, mk);
@@ -969,8 +990,8 @@ $('#namesIn').onchange = async e => {
   toast(n + ' ilaç yüklendi' + (withP ? ', ' + withP + ' tanesinin fiyatı var' : ', fiyat sütunu bulunamadı'));
 };
 $('#undoBtn').onclick = () => { if (items.length) removeAt(items.length - 1); };
-function ask(title, txt, yes) {
-  $('#aTitle').textContent = title; $('#aTxt').textContent = txt;
+function ask(title, txt, yes, yesTxt) {
+  $('#aTitle').textContent = title; $('#aTxt').textContent = txt; $('#aYes').textContent = yesTxt || 'Evet, sil';
   const d = $('#dAsk'); d.showModal();
   $('#aYes').onclick = () => { d.close(); yes(); };
 }
@@ -1077,6 +1098,78 @@ $('#copyBtn').onclick = async () => {
   catch (e) { const r = document.createRange(); r.selectNodeContents($('#dPre')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#dHint').textContent = 'Metin seçildi, kopyalamak için basılı tutun.'; }
 };
 $('#dClose').onclick = () => $('#dDone').close();
+
+/* ---------- dosya birleştirme ---------- */
+function lineToRaw(l) {
+  l = l.trim(); if (!l) return '';
+  if (l.includes(' : ')) l = l.slice(l.lastIndexOf(' : ') + 3).trim();
+  const p = l.split(';');
+  if (p.length >= 4 && /^\d{14}$/.test(p[0].trim())) {
+    const [g, sn, ex, lot] = p.map(x => x.trim());
+    const m = ex.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+    return '01' + g + (sn ? '21' + sn + GS : '') + (m ? '17' + m[3].slice(2) + m[2] + m[1] : '') + (lot ? '10' + lot : '');
+  }
+  if (/^(Barkod|Seri)/i.test(l)) return '';
+  return l;
+}
+$('#mergeBtn').onclick = () => $('#mergeIn').click();
+$('#mergeIn').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = '';
+  if (!fs.length) return;
+  let nNew = 0, nDup = 0, nBad = 0;
+  const open = curBatch(false);
+  for (const f of fs) {
+    const lines = (await f.text()).split(/\r?\n/);
+    const b = { id: Date.now() + Math.floor(Math.random() * 1000), n: 0, t: Date.now(), imp: f.name.replace(/\.txt$/i, ''), sharedAt: Date.now() };
+    let c = 0;
+    for (const l of lines) {
+      const raw = lineToRaw(l); if (!raw) continue;
+      const o = decode(raw, '');
+      if (!o || !o.gtin) { nBad++; continue; }
+      if (seen.has(o.k)) { nDup++; continue; }
+      o.t = Date.now(); o.b = b.id; seen.add(o.k); items.push(o); c++;
+    }
+    if (c) {
+      b.n = Math.max(0, ...batches.map(x => x.n)) + 1;
+      if (open && batches[batches.length - 1] === open) batches.splice(batches.length - 1, 0, b); else batches.push(b);
+      nNew += c;
+    }
+  }
+  saveB(); store.set(KEY, items); render();
+  msg(nNew ? 'ok' : 'err', nNew + ' kutu eklendi', fs.length + ' dosya okundu' + (nDup ? ' · ' + nDup + ' kutu zaten sayılmıştı, tekrar sayılmadı' : '') + (nBad ? ' · ' + nBad + ' satır tanınmadı' : ''));
+  toast(nNew + ' kutu eklendi' + (nDup ? ', ' + nDup + ' tekrar atlandı' : ''));
+};
+
+/* ---------- yedek ---------- */
+async function saveText(name, text, type) {
+  const f = new File([text], name, { type });
+  try { await navigator.share({ files: [f] }); return 'Yedek paylaşıldı: ' + name; }
+  catch (e) { if (e.name === 'AbortError') return ''; }
+  if (dlNs) { try { await dlNs.save({ filename: name, data: text }); return 'Yedek kaydedildi: ' + name; } catch (e) { return 'İndirme iptal edildi ya da izin verilmedi.'; } }
+  try {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return 'Yedek indirildi: ' + name;
+  } catch (e) { return 'Yedek kaydedilemedi.'; }
+}
+$('#bkBtn').onclick = async () => {
+  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
+  const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
+  if (r) toast(r);
+};
+$('#rsBtn').onclick = () => $('#rsIn').click();
+$('#rsIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let d; try { d = JSON.parse(await f.text()); } catch (err) { d = null; }
+  if (!d || d.app !== 'ilac-sayim' || !Array.isArray(d.items)) { toast('Bu dosya uygulamanın yedeği değil.'); return; }
+  ask('Yedek geri yüklensin mi?', 'Yedekte ' + d.items.length + ' kutu var (' + new Date(d.at).toLocaleString('tr-TR') + '). Bu telefondaki ' + items.length + ' kutuluk kayıt silinip yedekteki kayıt yüklenecek.', () => {
+    store.set(KEY, d.items); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
+    if (d.set) store.set(SKEY, d.set);
+    if (d.cat && d.cat.d) store.set(CKEY, d.cat);
+    location.reload();
+  }, 'Evet, geri yükle');
+};
 
 /* ---------- imza ---------- */
 const IM = [24,20,72,26,15,26,241,231,243,244,193,135,414,198,209,162,163,189,248,154,139,159,145,219,337,469,322,346,347,361,28,275,334,288,314,302,304,108,266,271,275,279,416,495,495,495,173,465,454,464,470,466,247,146,416,234,400,455];
