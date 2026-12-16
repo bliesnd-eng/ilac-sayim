@@ -59,6 +59,12 @@ input[type=text],select{width:100%;min-height:48px;border:1px solid var(--line);
 .hint{color:var(--mut);font-size:13px;margin:4px 0 0}
 .tabs{display:flex;gap:6px;margin:22px 0 6px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 10px;color:var(--mut)}
+.bt{border-bottom:1px solid var(--line)}
+.bt>summary{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:10px 0;min-height:52px}
+.bn{font-weight:700;font-size:18px}.bc{color:var(--mut)}
+.bs{font-size:13px;padding:2px 10px;border-radius:999px;margin-left:auto}
+.bs.op{background:var(--red);color:#fff}.bs.sh{background:var(--soft);color:var(--mut)}
+.bact{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}.bact button{min-height:40px;font-size:14px}
 .tabs .tclr{order:9;margin-left:auto;color:var(--redk);font-size:14px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 ul.list{list-style:none;margin:0;padding:0}
@@ -74,7 +80,7 @@ ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;pa
 .qty{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--redk)}
 .bad{color:var(--warn);font-weight:600}
 .empty{color:var(--mut);padding:24px 0}
-details{margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
+main>details{margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .chk{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:44px}
 .chk input{width:22px;height:22px;accent-color:var(--red)}
@@ -98,7 +104,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <body>
 <header><div class="wrap">
   <h1><i>E</i>İlaç sayımı</h1>
-  <div class="cnt"><div><b id="nBox">0</b><span>kutu</span></div><div><b id="nKind">0</b><span>çeşit</span></div></div>
+  <div class="cnt"><div><b id="nBox">0</b><span id="nBoxL">bu okutmada</span></div><div><b id="nKind">0</b><span>toplam kutu</span></div></div>
 </div></header>
 
 <main class="wrap">
@@ -122,7 +128,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <p class="hint">USB veya Bluetooth barkod okuyucu kullanıyorsanız bu kutuya tıklayıp okutmanız yeterli.</p>
 
   <div class="tabs" role="tablist">
-    <button type="button" id="clr2Btn" class="tclr">Okunanları sil</button>
+    <button type="button" id="clr2Btn" class="tclr">Tümünü sil</button>
     <button type="button" role="tab" id="tList" aria-selected="true">Okunanlar</button>
     <button type="button" role="tab" id="tSum" aria-selected="false">İlaç bazında özet</button>
   </div>
@@ -164,7 +170,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button id="txtShareBtn" type="button" hidden>Metin olarak paylaş</button>
   </div>
   <p class="hint" id="dHint"></p>
-  <div class="row"><button id="newBtn" type="button" class="del">Okunanları sil · Yeni sayım</button><button id="dClose" type="button">Kapat</button></div>
+  <div class="row"><button id="newBtn" type="button" class="del">Tüm okutmaları sil</button><button id="dClose" type="button">Kapat</button></div>
 </div></dialog>
 
 <dialog id="dName"><div class="dlg">
@@ -214,6 +220,26 @@ let names = store.get(NKEY, {});
 const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
+const BKEY = 'ilacSayim.batches.v1';
+let batches = store.get(BKEY, []);
+const saveB = () => store.set(BKEY, batches);
+if (items.some(o => !o.b)) {
+  const b0 = batches[0] || (batches.unshift({ id: 1, n: 1, t: items[0] ? items[0].t : Date.now() }), batches[0]);
+  items.forEach(o => { if (!o.b) o.b = b0.id; });
+  saveB(); store.set(KEY, items);
+}
+function curBatch(create) {
+  let b = batches[batches.length - 1];
+  if (!b || b.sharedAt) {
+    if (!create) return null;
+    b = { id: Date.now(), n: (b ? b.n : 0) + 1, t: Date.now() };
+    batches.push(b); saveB();
+  }
+  return b;
+}
+const bItems = id => items.filter(o => o.b === id);
+const hm = t => { const d = new Date(t); return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+function pad2(n) { return String(n).padStart(2, '0'); }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- GS1 karekod ayrıştırma (Kılavuz Md. 5-6) ---------- */
@@ -362,7 +388,7 @@ function add(raw, fmt, quietDup) {
   if (o.type === 'cizgi' && !set.lin && f) return null;
   if (seen.has(o.k)) {
     const now = Date.now();
-    if (!quietDup && now - (dupNote.get(o.k) || 0) > 2500) {
+    if (!quietDup && (!fmt || now - (dupNote.get(o.k) || 0) > 2500)) {
       dupNote.set(o.k, now);
       flash('dup'); beep(330, 90, 2);
       msg('dup', 'Bu kutu zaten sayıldı', (nameOf(o.gtin) || o.gtin || o.raw) + (o.sn ? ' · Seri ' + o.sn : ''));
@@ -370,6 +396,7 @@ function add(raw, fmt, quietDup) {
     return { st: 'dup', o: items.find(i => i.k === o.k) || o };
   }
   o.t = Date.now();
+  o.b = curBatch(true).id;
   seen.add(o.k); items.push(o); dupNote.set(o.k, o.t);
   store.set(KEY, items);
   flash('ok'); beep(1250, 110);
@@ -377,6 +404,16 @@ function add(raw, fmt, quietDup) {
   msg(warn ? 'err' : 'ok', 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : ''), warn || plainTxt(o));
   render();
   return { st: 'new', o };
+}
+function delBatch(id) {
+  const b = batches.find(x => x.id === id); if (!b) return;
+  const n = bItems(id).length;
+  ask('Okutma ' + b.n + ' silinsin mi?', n + ' kutunun kaydı bu cihazdan silinecek. Diğer okutmalar kalır.', () => {
+    items = items.filter(o => { if (o.b === id) { seen.delete(o.k); return false; } return true; });
+    batches = batches.filter(x => x !== b);
+    store.set(KEY, items); saveB(); render();
+    msg('', 'Okutma ' + b.n + ' silindi', '');
+  });
 }
 function removeAt(idx) {
   const [o] = items.splice(idx, 1);
@@ -387,9 +424,9 @@ function removeAt(idx) {
 
 /* ---------- görünüm ---------- */
 let showAll = false;
-function groups() {
+function groups(list) {
   const m = new Map();
-  for (const o of items) {
+  for (const o of (list || items)) {
     const g = o.gtin || o.raw;
     const e = m.get(g) || { g, gtin: o.gtin, n: 0, exp: null, lots: new Set() };
     e.n++; if (o.lot) e.lots.add(o.lot);
@@ -405,12 +442,12 @@ function nmBtn(g) {
 }
 function render() {
   const gs = groups();
-  $('#nBox').textContent = items.length;
-  $('#nKind').textContent = gs.length;
+  $('#nKind').textContent = items.length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const list = items.map((o, i) => ({ o, i })).reverse();
-  const shown = showAll ? list : list.slice(0, 150);
-  $('#pList').innerHTML = items.length ? '<ul class="list">' + shown.map(({ o, i }) => {
+  const cb = curBatch(false);
+  $('#nBox').textContent = cb ? bItems(cb.id).length : 0;
+  $('#nBoxL').textContent = 'Okutma ' + (cb ? cb.n : ((batches[batches.length - 1] || { n: 0 }).n + 1));
+  const row = (o, i) => {
     const d = expDate(o.exp), past = d && d < today;
     return '<li><div>' + nmBtn(o.gtin) + '<div class="meta">' +
       '<span class="gs">' + esc(plainTxt(o)) + '</span>' +
@@ -418,8 +455,20 @@ function render() {
       (o.type === 'cizgi' ? '<span>Çizgi barkod</span>' : '') +
       (o.gtin && !o.valid ? '<span class="bad">Kontrol hanesi hatalı</span>' : '') +
       '</div></div><button class="x" type="button" data-i="' + i + '" aria-label="Sil">×</button></li>';
-  }).join('') + '</ul>' + (list.length > shown.length ? '<button type="button" id="more">Tümünü göster (' + list.length + ')</button>' : '')
-    : '<p class="empty">Henüz okunan kutu yok.</p>';
+  };
+  const idx = new Map(items.map((o, i) => [o, i]));
+  const bl = batches.slice().reverse().map(b => {
+    const its = bItems(b.id).reverse();
+    if (!its.length && b.sharedAt) return '';
+    const lim = showAll ? its : its.slice(0, 150);
+    return '<details class="bt"' + (b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">Okutma ' + b.n + '</span>' +
+      '<span class="bc">' + its.length + ' kutu</span>' +
+      '<span class="bs ' + (b.sharedAt ? 'sh' : 'op') + '">' + (b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : 'Devam ediyor') + '</span></summary>' +
+      '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
+      (its.length ? '<ul class="list">' + lim.map(o => row(o, idx.get(o))).join('') + '</ul>' : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
+      (its.length > lim.length ? '<button type="button" id="more">Tümünü göster (' + its.length + ')</button>' : '') + '</details>';
+  }).join('');
+  $('#pList').innerHTML = items.length || cb ? bl : '<p class="empty">Henüz okunan kutu yok.</p>';
   $('#pSum').innerHTML = gs.length ? '<ul class="list">' + gs.map(e =>
     '<li><div>' + nmBtn(e.gtin) + '<div class="meta">' +
     '<span>' + esc(e.gtin || e.g) + '</span>' +
@@ -447,6 +496,8 @@ $('#pList').addEventListener('click', e => {
   if (!b) return;
   if (b.classList.contains('nmb')) { editName(b.dataset.g); return; }
   if (b.id === 'more') { showAll = true; render(); return; }
+  if (b.classList.contains('bshare')) { openDone(+b.dataset.b); return; }
+  if (b.classList.contains('bdel')) { delBatch(+b.dataset.b); return; }
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
 function tab(sum) {
@@ -816,8 +867,8 @@ function ask(title, txt, yes) {
 $('#aNo').onclick = () => $('#dAsk').close();
 function clearAll(after) {
   if (!items.length) { msg('', 'Silinecek okuma yok', ''); return; }
-  ask('Okunan tüm karekodlar silinsin mi?', items.length + ' kutunun kaydı bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce Tamam ile paylaşın.', () => {
-    items = []; seen.clear(); dupNote.clear(); store.set(KEY, items); render();
+  ask('Tüm okutmalar silinsin mi?', 'Bütün okutmalardaki ' + items.length + ' kutunun kaydı bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce Tamam ile paylaşın.', () => {
+    items = []; batches = []; seen.clear(); dupNote.clear(); store.set(KEY, items); saveB(); render();
     msg('', 'Sayım sıfırlandı', 'Yeni sayıma başlayabilirsiniz.');
     if (after) after();
   });
@@ -829,9 +880,9 @@ $('#newBtn').onclick = () => clearAll(() => $('#dDone').close());
 /* ---------- Tamam: dosya oluştur, paylaş ---------- */
 const pad = n => String(n).padStart(2, '0');
 function stamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }
-function buildText() {
+function buildText(items) {
   const hasNames = Object.keys(names).length > 0;
-  if (set.fmt === 'sum') return ['Barkod;İlaç adı;Adet', ...groups().map(e => [e.gtin || e.g, nameOf(e.gtin), e.n].join(';'))].join('\r\n') + '\r\n';
+  if (set.fmt === 'sum') return ['Barkod;İlaç adı;Adet', ...groups(items).map(e => [e.gtin || e.g, nameOf(e.gtin), e.n].join(';'))].join('\r\n') + '\r\n';
   if (set.fmt === 'duz') return items.map(plainTxt).join('\r\n') + '\r\n';
   if (set.fmt === 'isim') return items.map(lineTxt).join('\r\n') + '\r\n';
   if (set.fmt === 'gs1') return items.map(gs1Txt).join('\r\n') + '\r\n';
@@ -842,13 +893,31 @@ function buildText() {
 let file = null, fileTxt = '';
 let dlNs = null;
 if (window.claude && claude.use) claude.use('downloads').then(n => { dlNs = n; }).catch(() => {});
+let dlgB = null;
 $('#doneBtn').onclick = () => {
-  if (!items.length) { msg('err', 'Henüz okunan kutu yok', 'Önce ilaçları okutun, sonra Tamam\'a basın.'); return; }
-  fileTxt = buildText();
-  const name = 'ilac-sayim_' + stamp(new Date()) + '.txt';
+  const cb = curBatch(false);
+  if (!cb || !bItems(cb.id).length) {
+    msg('err', 'Bu okutmada yeni kutu yok', batches.length ? 'Önceki okutmaları listeden "Tekrar paylaş" ile yeniden gönderebilirsiniz.' : 'Önce ilaçları okutun, sonra Tamam\'a basın.');
+    return;
+  }
+  openDone(cb.id);
+};
+function markShared() {
+  const b = batches.find(x => x.id === dlgB);
+  if (!b || b.sharedAt) return '';
+  b.sharedAt = Date.now(); saveB(); render();
+  return ' Sonraki okumalar Okutma ' + (b.n + 1) + ' olarak toplanacak.';
+}
+function openDone(bid) {
+  const b = batches.find(x => x.id === bid); if (!b) return;
+  const its = bItems(bid);
+  if (!its.length) { msg('err', 'Okutma ' + b.n + ' boş', ''); return; }
+  dlgB = bid;
+  fileTxt = buildText(its);
+  const name = 'okutma-' + b.n + '_' + stamp(new Date()) + '.txt';
   file = new File([fileTxt], name, { type: 'text/plain' });
-  $('#dTitle').textContent = 'Sayım dosyası hazır';
-  $('#dInfo').textContent = items.length + ' kutu, ' + groups().length + ' çeşit ilaç · ' + name;
+  $('#dTitle').textContent = 'Okutma ' + b.n + ' hazır';
+  $('#dInfo').textContent = its.length + ' kutu, ' + groups(its).length + ' çeşit ilaç · ' + name;
   const lines = fileTxt.split('\r\n');
   $('#dPre').textContent = lines.slice(0, 40).join('\n') + (lines.length > 41 ? '\n…' : '');
   const inFrame = !!(window.claude && claude.use);
@@ -863,13 +932,13 @@ $('#doneBtn').onclick = () => {
     ? ($('#dlBtn').hidden ? 'Bu ekranda indirme yok: Metni kopyala ile kopyalayıp WhatsApp ya da not uygulamasına yapıştırabilirsiniz.' : 'Bu ekranda doğrudan paylaşım yok: dosyayı indirip paylaşabilir ya da metni kopyalayıp yapıştırabilirsiniz.')
     : 'Paylaş ile .txt dosyasını WhatsApp, e-posta ya da Drive\'a gönderebilirsiniz.';
   $('#dDone').showModal();
-};
+}
 let shareFiles = false;
 $('#shareBtn').onclick = async () => {
   // Bazı tarayıcılar canShare'de "hayır" dese de dosyayı paylaşabiliyor: her zaman önce dosya olarak dene.
   try {
     await navigator.share({ files: [file] });
-    $('#dHint').textContent = 'Dosya paylaşıldı: ' + file.name + '. Yeni sayıma geçmek için aşağıdan okunanları silebilirsiniz.';
+    $('#dHint').textContent = 'Dosya paylaşıldı: ' + file.name + '.' + markShared();
   } catch (e) {
     if (e.name === 'AbortError') return;
     $('#dHint').textContent = 'Bu tarayıcı dosya paylaşmıyor. Dosyayı indir\'e basıp inen dosyayı WhatsApp\'tan "Belge" olarak gönderebilir ya da sayfayı Chrome ile açabilirsiniz.';
@@ -877,19 +946,19 @@ $('#shareBtn').onclick = async () => {
   }
 };
 $('#txtShareBtn').onclick = async () => {
-  try { await navigator.share({ title: file.name, text: fileTxt }); $('#dHint').textContent = 'Liste metin olarak paylaşıldı.'; }
+  try { await navigator.share({ title: file.name, text: fileTxt }); $('#dHint').textContent = 'Liste metin olarak paylaşıldı.' + markShared(); }
   catch (e) { if (e.name !== 'AbortError') $('#dHint').textContent = 'Paylaşılamadı.'; }
 };
 $('#dlBtn').onclick = async () => {
   if (dlNs) {
-    try { await dlNs.save({ filename: file.name, data: fileTxt }); $('#dHint').textContent = 'Dosya kaydedildi: ' + file.name; return; }
+    try { await dlNs.save({ filename: file.name, data: fileTxt }); $('#dHint').textContent = 'Dosya kaydedildi: ' + file.name + '.' + markShared(); return; }
     catch (e) { $('#dHint').textContent = 'İndirme iptal edildi ya da izin verilmedi.'; return; }
   }
   try {
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    $('#dHint').textContent = 'İndirildi: ' + file.name;
+    $('#dHint').textContent = 'İndirildi: ' + file.name + '.' + markShared();
   } catch (e) { $('#dHint').textContent = 'İndirilemedi, metni kopyalayın.'; }
 };
 $('#copyBtn').onclick = async () => {
