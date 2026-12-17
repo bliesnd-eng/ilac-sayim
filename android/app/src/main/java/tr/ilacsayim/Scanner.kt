@@ -54,6 +54,20 @@ class Scanner(
     private val hSee = TextView(ctx)
     private val hList = TextView(ctx)
     private val torch = Button(ctx)
+    private val modeBtn = Button(ctx)
+    /** 0: otomatik (ikisi de), 1: beyaz zemin (yalnız normal), 2: siyah zemin (yalnız ters renkli) */
+    @Volatile private var mode = ctx.getSharedPreferences("scan", Context.MODE_PRIVATE).getInt("zemin", 0)
+
+    private fun showMode() {
+        modeBtn.text = when (mode) {
+            1 -> "Karekod zemini: BEYAZ (değiştirmek için dokunun)"
+            2 -> "Karekod zemini: SİYAH (değiştirmek için dokunun)"
+            else -> "Karekod zemini: OTOMATİK (değiştirmek için dokunun)"
+        }
+        if (mode == 2) { modeBtn.setBackgroundColor(Color.BLACK); modeBtn.setTextColor(Color.WHITE) }
+        else if (mode == 1) { modeBtn.setBackgroundColor(Color.WHITE); modeBtn.setTextColor(Color.BLACK) }
+        else { modeBtn.setBackgroundColor(0xFF555555.toInt()); modeBtn.setTextColor(Color.WHITE) }
+    }
     private var controller: LifecycleCameraController? = null
     private var scanner: BarcodeScanner? = null
     private val exec = Executors.newSingleThreadExecutor()
@@ -88,6 +102,11 @@ class Scanner(
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         torch.text = "Flaş"
         torch.setOnClickListener { toggleTorch() }
+        modeBtn.setOnClickListener {
+            mode = (mode + 1) % 3
+            ctx.getSharedPreferences("scan", Context.MODE_PRIVATE).edit().putInt("zemin", mode).apply()
+            showMode(); marks.clear()
+        }
         top.addView(torch)
         val close = Button(ctx).apply { text = "Kapat"; setOnClickListener { close() } }
         top.addView(close)
@@ -100,6 +119,7 @@ class Scanner(
         }
         hSee.setTextColor(Color.WHITE); hSee.textSize = 15f
         hList.setTextColor(0xFFBBF7D0.toInt()); hList.textSize = 14f
+        bot.addView(modeBtn, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f).toInt() })
         bot.addView(hSee); bot.addView(hList)
         addView(bot, LayoutParams(-1, -2, Gravity.BOTTOM))
         visibility = GONE
@@ -111,7 +131,7 @@ class Scanner(
         visibility = VISIBLE
         hNew.text = "0"; hSee.text = "Karekodları ekrana sığdırın. Birden fazla kutu aynı anda okunur."; hList.text = ""
         torchOn = false; torch.text = "Flaş"
-        marks.clear()
+        marks.clear(); showMode()
 
         val fm = mutableListOf(Barcode.FORMAT_DATA_MATRIX)
         if (linear) fm += listOf(Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_CODE_128)
@@ -147,10 +167,11 @@ class Scanner(
             override fun updateTransform(matrix: Matrix?) { sensorToTarget = matrix?.let { Matrix(it) }; ml.updateTransform(matrix) }
             override fun analyze(p: ImageProxy) {
                 frame++
-                if (!invBusy.get()) {
+                val m = mode
+                if (m != 1 && !invBusy.get()) {
                     try { invertedPass(p, sc, sensorToTarget) } catch (_: Exception) { invBusy.set(false) }
                 }
-                ml.analyze(p)
+                if (m == 2) p.close() else ml.analyze(p)
             }
         })
         c.bindToLifecycle(owner)
@@ -215,6 +236,7 @@ class Scanner(
                 }
                 invAt = System.currentTimeMillis()
                 // Ters renkli kod bulunduysa normal okumayı beklemeden işle
+                if (invFound.isEmpty() && mode == 2) post { if (isOpen) marks.decay() }
                 if (invFound.isNotEmpty()) post {
                     if (!isOpen) return@post
                     val all = invFound.toMutableList()
