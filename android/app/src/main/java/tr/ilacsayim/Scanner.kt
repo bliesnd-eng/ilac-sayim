@@ -3,6 +3,7 @@ package tr.ilacsayim
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -17,6 +18,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import com.google.mlkit.vision.common.InputImage
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.mlkit.vision.MlKitAnalyzer
@@ -125,9 +128,29 @@ class Scanner(
             .build()
         c.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
         c.isTapToFocusEnabled = true
-        c.setImageAnalysisAnalyzer(exec, MlKitAnalyzer(listOf(sc), CameraController.COORDINATE_SYSTEM_VIEW_REFERENCED,
+        val ml = MlKitAnalyzer(listOf(sc), CameraController.COORDINATE_SYSTEM_VIEW_REFERENCED,
             ContextCompat.getMainExecutor(context)) { result ->
-            result.getValue(sc)?.let { handle(it) }
+            val now = System.currentTimeMillis()
+            val found = (result.getValue(sc) ?: emptyList()).mapNotNull { b ->
+                b.rawValue?.takeIf { it.isNotEmpty() }?.let { Found(it, b.format, b.boundingBox?.let { r -> RectF(r) }) }
+            }.toMutableList()
+            // Ters renkli (siyah zemin üstüne beyaz) karekodlar ayrı bir geçişte okunur
+            if (now - invAt < 600) invFound.forEach { f -> if (found.none { it.raw == f.raw }) found += f }
+            handle(found)
+        }
+        c.setImageAnalysisAnalyzer(exec, object : ImageAnalysis.Analyzer {
+            private var sensorToTarget: Matrix? = null
+            private var frame = 0
+            override fun getDefaultTargetResolution(): Size? = ml.defaultTargetResolution
+            override fun getTargetCoordinateSystem(): Int = ml.targetCoordinateSystem
+            override fun updateTransform(matrix: Matrix?) { sensorToTarget = matrix?.let { Matrix(it) }; ml.updateTransform(matrix) }
+            override fun analyze(p: ImageProxy) {
+                frame++
+                if (frame % 2 == 0 && !invBusy.get()) {
+                    try { invertedPass(p, sc, sensorToTarget) } catch (_: Exception) { invBusy.set(false) }
+                }
+                ml.analyze(p)
+            }
         })
         c.bindToLifecycle(owner)
         preview.controller = c
@@ -136,6 +159,52 @@ class Scanner(
             torch.visibility = if (c.cameraInfo?.hasFlashUnit() == false) GONE else VISIBLE
             torchOn = s == 1
             torch.text = if (torchOn) "Flaş açık" else "Flaş"
+        }
+    }
+
+    data class Found(val raw: String, val format: Int, val box: RectF?)
+
+    private val invExec = Executors.newSingleThreadExecutor()
+    private val invBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var invFound: List<Found> = emptyList()
+    @Volatile private var invAt = 0L
+
+    /** Görüntünün parlaklığını ters çevirip (Y düzlemi) ikinci kez okur. ImageProxy kapanmadan önce kopyalanır. */
+    private fun invertedPass(p: ImageProxy, sc: BarcodeScanner, sensorToTarget: Matrix?) {
+        val w = p.width; val h = p.height
+        val plane = p.planes[0]
+        val buf = plane.buffer.duplicate(); buf.rewind()
+        val rs = plane.rowStride; val ps = plane.pixelStride
+        val nv = ByteArray(w * h * 3 / 2)
+        val row = ByteArray(rs)
+        for (y in 0 until h) {
+            buf.position(y * rs)
+            val n = minOf(rs, buf.remaining())
+            buf.get(row, 0, n)
+            val o = y * w
+            for (x in 0 until w) nv[o + x] = (255 - (row[x * ps].toInt() and 0xff)).toByte()
+        }
+        java.util.Arrays.fill(nv, w * h, nv.size, 128.toByte())
+        // Tampon (döndürülmemiş) koordinatlarından ekran koordinatlarına
+        val toView: Matrix? = sensorToTarget?.let { st ->
+            val inv = Matrix()
+            if (Matrix(p.imageInfo.sensorToBufferTransformMatrix).invert(inv)) { inv.postConcat(st); inv } else null
+        }
+        invBusy.set(true)
+        invExec.execute {
+            try {
+                val res = com.google.android.gms.tasks.Tasks.await(
+                    sc.process(InputImage.fromByteArray(nv, w, h, 0, InputImage.IMAGE_FORMAT_NV21)))
+                invFound = res.mapNotNull { b ->
+                    val raw = b.rawValue ?: return@mapNotNull null
+                    if (raw.isEmpty()) return@mapNotNull null
+                    val r = b.boundingBox?.let { RectF(it) }
+                    if (r != null && toView != null) toView.mapRect(r)
+                    Found(raw, b.format, if (toView != null) r else null)
+                }
+                invAt = System.currentTimeMillis()
+            } catch (_: Exception) {
+            } finally { invBusy.set(false) }
         }
     }
 
@@ -148,14 +217,13 @@ class Scanner(
         else -> "DataMatrix"
     }
 
-    private fun handle(codes: List<Barcode>) {
+    private fun handle(list: List<Found>) {
         if (!isOpen) return
-        val list = codes.filter { !it.rawValue.isNullOrEmpty() }
         if (list.isEmpty()) { marks.decay(); return }
         if (busy) return
         busy = true
         val arr = JSONArray()
-        list.forEach { arr.put(JSONObject().put("t", it.rawValue).put("f", fmtName(it.format))) }
+        list.forEach { arr.put(JSONObject().put("t", it.raw).put("f", fmtName(it.format))) }
         send(arr) { res ->
             busy = false
             if (!isOpen || res == null) return@send
@@ -168,15 +236,17 @@ class Scanner(
                 val fresh = mutableListOf<Marks.M>()
                 list.forEachIndexed { i, b ->
                     val s = st.optString(i)
-                    val box = b.boundingBox ?: return@forEachIndexed
                     if (s == "new") nNew++
-                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.rawValue ?: "", ex?.optString(i) ?: "")
+                    val box = b.box ?: return@forEachIndexed
+                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.raw, ex?.optString(i) ?: "")
                 }
                 marks.set(fresh)
-                val seen = fresh.size
+                val seen = maxOf(fresh.size, list.size)
                 hNew.text = o.optInt("n").toString()
                 hTot.text = o.optInt("tot").toString()
-                hSee.text = if (seen > 0) "Ekranda $seen karekod: ${fresh.count { it.ok }} yeni, ${fresh.count { !it.ok }} önceden sayılmış"
+                val nOld = (0 until st.length()).count { st.optString(it) == "dup" }
+                val nNewSeen = (0 until st.length()).count { st.optString(it) == "new" }
+                hSee.text = if (seen > 0) "Ekranda $seen karekod: $nNewSeen yeni, $nOld önceden sayılmış"
                 else "Karekod tanınmadı, biraz yaklaştırın."
                 val last = o.optJSONArray("last")
                 if (last != null) hList.text = (0 until last.length()).joinToString("\n") { last.optString(it) }
