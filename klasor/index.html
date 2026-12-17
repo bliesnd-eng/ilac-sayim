@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klasör listesi</title>
+<meta name="description" content="Klasör sırtlarındaki yazıları telefon kamerasıyla okuyup alfabetik liste yapan ve dışa aktaran uygulama.">
+<meta name="theme-color" content="#1d3f8a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141414);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#e3e3e0,#2c2c2c);--soft:light-dark(#f3f3f1,#1d1d1d);--pri:#1d3f8a;--prik:light-dark(#1d3f8a,#8fb0ff);--red:light-dark(#b3122a,#ff6b80);--ok:light-dark(#0f7a3a,#4cd383);--warn:light-dark(#9a5b00,#ffb547)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding-bottom:110px;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+button.del{color:var(--red);border-color:currentColor;background:none}
+button.on{background:var(--prik);border-color:var(--prik);color:light-dark(#fff,#111)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--prik);outline-offset:2px}
+input[type=text],input[type=search],input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;width:100%}
+[hidden]{display:none!important}
+header{background:var(--pri);color:#fff;padding:18px 16px 18px}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+h1{font-size:20px;font-weight:600;margin:0;line-height:1.1;display:flex;align-items:center;gap:10px}
+h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#fff;color:var(--pri);border-radius:7px;font-style:normal;font-weight:700}
+.cnt{text-align:right}.cnt b{display:block;font-size:44px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}.cnt span{font-size:14px;opacity:.85}
+h2{font-size:17px;margin:26px 0 10px;font-weight:700}
+.tabs{display:flex;gap:8px;margin:16px 0 0}.tabs button{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 auto}
+.mut{color:var(--mut);font-size:14px}
+#view{position:relative;margin:12px 0 0;border-radius:16px;overflow:hidden;background:#0d0d0d;aspect-ratio:3/4;max-height:64vh;width:100%;touch-action:none}
+#view video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);transition:width .15s,height .15s}
+#guide.busy{border-color:#ffd54a}
+#vmsg{position:absolute;left:12px;right:12px;bottom:12px;color:#fff;text-align:center;font-size:14px;text-shadow:0 1px 3px #000}
+#camoff{position:absolute;inset:0;display:grid;place-items:center;color:#ddd;text-align:center;padding:20px}
+.ctl{margin-top:10px}
+.ctl label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.ctl input[type=range]{flex:1}
+#readBtn{width:100%;min-height:58px;font-size:18px;margin-top:10px}
+#pwrap{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;background:#0d0d0d;touch-action:none}
+#pcv{display:block;width:100%;height:auto}
+.panel{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px;background:var(--soft)}
+.rv{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.rv:first-of-type{border-top:0}
+.rv img{max-width:120px;max-height:70px;border-radius:6px;background:#000;display:block}
+.rv .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.rv .chips button{min-height:32px;font-size:13px;font-weight:500;padding:0 10px}
+.rv label{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:6px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid currentColor;font-weight:600;white-space:nowrap}
+.badge.lo{color:var(--warn)}.badge.hi{color:var(--ok)}.badge.dup{color:var(--red)}
+ol#list{list-style:none;margin:0;padding:0}
+#list li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#list .n{width:2.4em;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+#list .t{flex:1;overflow-wrap:anywhere;cursor:text;padding:6px 0}
+#list .t input{width:100%}
+#list li button{min-height:40px;padding:0 12px;flex:none}
+#list li.dupl .t{color:var(--warn)}
+.empty{color:var(--mut);padding:18px 0;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar .wrap{display:flex;gap:8px;padding:0}.bar button{flex:1}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:18px;max-width:420px;width:calc(100% - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog .grid{display:grid;gap:8px;margin-top:12px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:15px;z-index:20;max-width:90vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+#prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:8px}#prog i{display:block;height:100%;width:0;background:var(--prik);transition:width .2s}
+footer{color:var(--mut);font-size:13px;margin:30px 0 10px;text-align:center}
+@media print{header,.tabs,#camSec,#photoSec,#review,.bar,#tools,footer,#list li button,#toast{display:none!important}body{padding:0}h2{margin-top:0}#list li{padding:4px 0}#printHead{display:block!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1><i>K</i>Klasör listesi</h1>
+  <div class="cnt"><b id="count">0</b><span>klasör</span></div>
+</div></header>
+
+<main class="wrap">
+  <div class="tabs" role="tablist">
+    <button id="tabCam" class="on" role="tab" aria-selected="true">Kamera</button>
+    <button id="tabPhoto" role="tab" aria-selected="false">Fotoğraf</button>
+  </div>
+
+  <section id="camSec">
+    <div id="view">
+      <video id="vid" playsinline muted autoplay></video>
+      <div id="guide"></div>
+      <div id="camoff"><div><p>Kamera kapalı.</p><button class="pri" id="camStart">Kamerayı aç</button></div></div>
+      <div id="vmsg">Klasör sırtını çerçevenin içine getirin</div>
+    </div>
+    <div class="ctl row">
+      <button id="oriV" class="on" aria-pressed="true">Dikey sırt</button>
+      <button id="oriH" aria-pressed="false">Yatay sırt</button>
+      <button id="torch" hidden aria-pressed="false">Fener</button>
+    </div>
+    <div class="ctl"><label>Çerçeve kalınlığı <input type="range" id="thick" min="8" max="60" value="22"></label></div>
+    <button id="readBtn" class="pri" disabled>Oku</button>
+    <p class="mut" id="ocrState">Metin tanıma ilk kullanımda hazırlanır (yaklaşık 5 MB, bir kez indirilir). Okuma telefonda yapılır, fotoğraf hiçbir yere gönderilmez.</p>
+  </section>
+
+  <section id="photoSec" hidden>
+    <div class="row" style="margin-top:12px">
+      <button class="pri" id="pickPhoto">Fotoğraf çek / seç</button>
+      <input type="file" id="file" accept="image/*" hidden>
+    </div>
+    <div id="photoTools" hidden>
+      <p class="mut">Her klasör sırtının üzerine parmağınızla bir dikdörtgen çizin. Bir dikdörtgene dokunursanız seçilir.</p>
+      <div id="pwrap"><canvas id="pcv"></canvas></div>
+      <div class="row ctl">
+        <label style="flex:2">Eşit böl <input type="number" id="splitN" min="1" max="40" value="8" style="width:5em"></label>
+        <button id="splitBtn">Şeritlere böl</button>
+      </div>
+      <div class="row ctl">
+        <button id="delRect" disabled>Seçileni sil</button>
+        <button id="clrRect">Hepsini sil</button>
+      </div>
+      <button id="readRects" class="pri" style="width:100%;min-height:54px;margin-top:10px" disabled>Seçili alanları oku (0)</button>
+    </div>
+  </section>
+
+  <div id="prog" hidden><i></i></div>
+
+  <section id="review" class="panel" hidden>
+    <div class="row" style="justify-content:space-between"><strong id="rvTitle">Okunan</strong></div>
+    <div id="rvList"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="rvCancel">Vazgeç</button>
+      <button id="rvAdd" class="pri">Listeye ekle</button>
+    </div>
+  </section>
+
+  <div id="printHead" hidden><h2 id="printTitle"></h2></div>
+  <h2>Liste</h2>
+  <div id="tools">
+    <div class="row">
+      <input type="text" id="manual" placeholder="Elle ekle…" enterkeyhint="done" style="flex:3">
+      <button id="manualAdd">Ekle</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input type="search" id="filter" placeholder="Listede ara" style="flex:3">
+      <button id="sortBtn" title="Sıralamayı değiştir">A → Z</button>
+    </div>
+  </div>
+  <ol id="list"></ol>
+  <div class="row" style="margin-top:16px"><button class="del" id="clearAll">Listeyi temizle</button></div>
+  <footer>Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.</footer>
+</main>
+
+<div class="bar"><div class="wrap">
+  <button id="copyBtn">Kopyala</button>
+  <button class="pri" id="exportBtn">Dışa aktar</button>
+</div></div>
+
+<dialog id="expDlg">
+  <strong>Dışa aktar</strong>
+  <p class="mut" style="margin:4px 0 0">Liste alfabetik sırayla aktarılır.</p>
+  <div class="grid">
+    <button id="exTxt">Metin dosyası (.txt)</button>
+    <button id="exCsv">Excel (.csv)</button>
+    <button id="exPrint">Yazdır / PDF</button>
+    <button id="exClose">Kapat</button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="ocr/tesseract.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const coll = new Intl.Collator('tr', {numeric: true, sensitivity: 'base'});
+const KEY = 'klasor-listesi-v1';
+
+/* ---------- liste ---------- */
+let items = [];
+let desc = false;
+try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { items = []; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(items));
+const norm = s => s.toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, '');
+const sorted = () => items.slice().sort((a, b) => desc ? coll.compare(b.text, a.text) : coll.compare(a.text, b.text));
+const exists = t => { const n = norm(t); return n && items.some(i => norm(i.text) === n); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function add(text) {
+  text = text.replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  items.push({id: uid(), text, t: Date.now()});
+  save(); return true;
+}
+
+function render() {
+  const f = norm($('filter').value || '');
+  const list = $('list');
+  list.textContent = '';
+  const all = sorted();
+  const counts = {};
+  all.forEach(i => { const n = norm(i.text); counts[n] = (counts[n] || 0) + 1; });
+  let shown = 0;
+  all.forEach((it, idx) => {
+    if (f && !norm(it.text).includes(f)) return;
+    shown++;
+    const li = document.createElement('li');
+    if (counts[norm(it.text)] > 1) li.className = 'dupl';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = (idx + 1) + '.';
+    const t = document.createElement('span'); t.className = 't'; t.textContent = it.text; t.title = 'Düzeltmek için dokunun';
+    t.onclick = () => editItem(it, t);
+    const d = document.createElement('button'); d.className = 'del'; d.textContent = 'Sil'; d.setAttribute('aria-label', it.text + ' sil');
+    d.onclick = () => { items = items.filter(x => x.id !== it.id); save(); render(); toast('Silindi'); };
+    li.append(n, t, d); list.append(li);
+  });
+  if (!shown) {
+    const li = document.createElement('li'); li.className = 'empty';
+    li.textContent = items.length ? 'Aramayla eşleşen klasör yok.' : 'Henüz klasör yok. Kamerayla bir klasör sırtı okutun.';
+    list.append(li);
+  }
+  $('count').textContent = items.length;
+  $('sortBtn').textContent = desc ? 'Z → A' : 'A → Z';
+}
+
+function editItem(it, span) {
+  if (span.querySelector('input')) return;
+  const inp = document.createElement('input'); inp.type = 'text'; inp.value = it.text; inp.enterKeyHint = 'done';
+  span.textContent = ''; span.append(inp); inp.focus(); inp.select();
+  let done = false;
+  const fin = ok => {
+    if (done) return; done = true;
+    const v = inp.value.replace(/\s+/g, ' ').trim();
+    if (ok && v) { it.text = v; save(); }
+    render();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); };
+  inp.onblur = () => fin(true);
+}
+
+$('filter').oninput = render;
+$('sortBtn').onclick = () => { desc = !desc; render(); };
+$('manualAdd').onclick = () => {
+  const v = $('manual').value.trim(); if (!v) return;
+  if (exists(v) && !confirm('"' + v + '" listede zaten var. Yine de eklensin mi?')) return;
+  add(v); $('manual').value = ''; render(); toast('Eklendi');
+};
+$('manual').onkeydown = e => { if (e.key === 'Enter') $('manualAdd').click(); };
+$('clearAll').onclick = () => {
+  if (!items.length) return;
+  if (!confirm(items.length + ' klasörlük liste silinsin mi? Bu geri alınamaz.')) return;
+  items = []; save(); render();
+};
+
+let tt;
+function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('show'), 2200); }
+
+/* ---------- dışa aktarma ---------- */
+const today = () => new Date().toLocaleDateString('tr-TR');
+const stamp = () => { const d = new Date(), p = x => String(x).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+const asText = () => 'Klasör listesi – ' + today() + ' (' + items.length + ' klasör)\n\n' + sorted().map((i, k) => (k + 1) + '. ' + i.text).join('\n') + '\n';
+const csvCell = s => /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+const asCsv = () => '\ufeffSıra;Klasör adı\r\n' + sorted().map((i, k) => (k + 1) + ';' + csvCell(i.text)).join('\r\n') + '\r\n';
+
+async function shareFile(name, data, type) {
+  const file = new File([data], name, {type});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: 'Klasör listesi'}); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+const needItems = () => { if (!items.length) { toast('Liste boş'); return false; } return true; };
+$('exportBtn').onclick = () => { if (needItems()) $('expDlg').showModal(); };
+$('exClose').onclick = () => $('expDlg').close();
+$('exTxt').onclick = () => { $('expDlg').close(); shareFile('klasor-listesi-' + stamp() + '.txt', asText(), 'text/plain'); };
+$('exCsv').onclick = () => { $('expDlg').close(); shareFile('klasor-listesi-' + stamp() + '.csv', asCsv(), 'text/csv'); };
+$('exPrint').onclick = () => { $('expDlg').close(); $('filter').value = ''; render(); $('printTitle').textContent = 'Klasör listesi – ' + today() + ' (' + items.length + ' klasör)'; setTimeout(() => print(), 100); };
+$('copyBtn').onclick = async () => {
+  if (!needItems()) return;
+  try { await navigator.clipboard.writeText(asText()); toast('Liste kopyalandı'); }
+  catch (e) { toast('Kopyalanamadı'); }
+};
+
+/* ---------- metin tanıma ---------- */
+let workerP = null;
+const base = new URL('ocr/', location.href).href;
+function getWorker() {
+  if (!workerP) {
+    $('ocrState').textContent = 'Metin tanıma hazırlanıyor…';
+    showProg(0.05);
+    workerP = Tesseract.createWorker('tur', 1, {
+      workerPath: base + 'worker.min.js',
+      corePath: base + 'core/',
+      langPath: base + 'lang/',
+      logger: m => { if (m.status && /load|init/.test(m.status) && m.progress) showProg(0.05 + m.progress * 0.9); }
+    }).then(async w => {
+      await w.setParameters({tessedit_pageseg_mode: '6', preserve_interword_spaces: '1'});
+      $('ocrState').textContent = 'Metin tanıma hazır. Okuma telefonda yapılır, fotoğraf hiçbir yere gönderilmez.';
+      showProg(null);
+      return w;
+    }).catch(e => {
+      workerP = null; showProg(null);
+      $('ocrState').textContent = 'Metin tanıma yüklenemedi: ' + (e && e.message || e) + '. İnternet bağlantısını kontrol edip tekrar deneyin.';
+      throw e;
+    });
+  }
+  return workerP;
+}
+function showProg(p) { const b = $('prog'); if (p == null) { b.hidden = true; return; } b.hidden = false; b.firstChild.style.width = Math.round(p * 100) + '%'; }
+
+// Kırpılmış alanı hazırlar: griye çevirir, kontrastı açar.
+// mode: 'bin' = uyarlamalı siyah-beyaz (koyu yazı), 'inv' = aynısı açık yazı için, 'gray' = yalnızca gri.
+function prepare(src, mode) {
+  const w0 = src.width, h0 = src.height;
+  const short = Math.min(w0, h0), long = Math.max(w0, h0);
+  let s = Math.max(1, Math.min(3, 320 / short));
+  if (long * s > 2400) s = 2400 / long;
+  const w = Math.round(w0 * s), h = Math.round(h0 * s), P = 24;
+  const c = document.createElement('canvas');
+  c.width = w + 2 * P; c.height = h + 2 * P;
+  const x = c.getContext('2d', {willReadFrequently: true});
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(src, P, P, w, h);
+  const im = x.getImageData(P, P, w, h), d = im.data, n = w * h;
+  const g = new Float32Array(n), hist = new Uint32Array(256);
+  for (let i = 0; i < n; i++) { const v = (d[i*4] * 299 + d[i*4+1] * 587 + d[i*4+2] * 114) / 1000 | 0; g[i] = v; hist[v]++; }
+  let acc = 0, lo = 0, hi = 255;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc < n * 0.02) lo = v; if (acc < n * 0.98) hi = v; }
+  if (hi - lo < 20) { lo = Math.max(0, lo - 10); hi = Math.min(255, hi + 10); }
+  for (let i = 0; i < n; i++) {
+    let v = (g[i] - lo) * 255 / (hi - lo); v = v < 0 ? 0 : v > 255 ? 255 : v;
+    g[i] = mode === 'inv' ? 255 - v : v;
+  }
+  let out = g;
+  if (mode !== 'gray') {
+    // Bradley uyarlamalı eşikleme: büyük düz renkli alanlar (sırtın rengi) beyaza döner, yazı siyah kalır.
+    const W = w + 1, I = new Float64Array(W * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0; for (let xx = 0; xx < w; xx++) { row += g[y * w + xx]; I[(y + 1) * W + xx + 1] = I[y * W + xx + 1] + row; } }
+    const r = Math.max(12, Math.round(Math.min(w, h) * 0.2));
+    out = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      const y1 = Math.max(0, y - r), y2 = Math.min(h, y + r + 1);
+      for (let xx = 0; xx < w; xx++) {
+        const x1 = Math.max(0, xx - r), x2 = Math.min(w, xx + r + 1);
+        const sum = I[y2 * W + x2] - I[y1 * W + x2] - I[y2 * W + x1] + I[y1 * W + x1];
+        const mean = sum / ((x2 - x1) * (y2 - y1));
+        out[y * w + xx] = g[y * w + xx] < mean * 0.82 && g[y * w + xx] < 200 ? 0 : 255;
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) { d[i*4] = d[i*4+1] = d[i*4+2] = out[i]; d[i*4+3] = 255; }
+  x.putImageData(im, P, P);
+  return c;
+}
+function rotate(src, deg) {
+  if (!deg) return src;
+  const c = document.createElement('canvas');
+  const sw = deg % 180 !== 0;
+  c.width = sw ? src.height : src.width; c.height = sw ? src.width : src.height;
+  const x = c.getContext('2d');
+  x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(src, -src.width / 2, -src.height / 2);
+  return c;
+}
+function clean(t) {
+  return t.replace(/\s+/g, ' ')
+    .replace(/^[^\p{L}\p{N}]+/u, '')
+    .replace(/[^\p{L}\p{N}).]+$/u, '')
+    .trim();
+}
+function score(text, conf) {
+  const al = (text.match(/[\p{L}\p{N}]/gu) || []).length;
+  if (!al) return 0;
+  const junk = (text.match(/[^\p{L}\p{N}\s.,\-/()&']/gu) || []).length;
+  return conf * Math.min(1, al / 4) * (al / (al + junk * 2));
+}
+// Tek görüntüyü okur; güveni düşük kelimeleri (kenar çizgilerinden gelen gürültü) atar.
+async function ocr(w, img) {
+  const {data} = await w.recognize(img, {}, {text: true, blocks: true});
+  const lines = [];
+  let cs = 0, cn = 0;
+  (data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => {
+    const ws = l.words.filter(x => x.confidence >= 55 && /[\p{L}\p{N}]/u.test(x.text));
+    ws.forEach(x => { const k = x.text.length; cs += x.confidence * k; cn += k; });
+    if (ws.length) lines.push(ws.map(x => x.text).join(' '));
+  })));
+  const text = clean(lines.join(' '));
+  const conf = cn ? cs / cn : 0;
+  return {text, conf: Math.round(conf), sc: score(text, conf)};
+}
+// Alanı farklı yönlerde ve farklı ön işlemelerle okuyup en güvenilir sonucu döndürür.
+async function readRegion(crop, vertical) {
+  const w = await getWorker();
+  const angles = vertical ? [90, 270, 0] : [0, 180];
+  const cands = [];
+  // Önce gri hâli; sonuç zayıfsa uyarlamalı siyah-beyaz, en son açık yazı / koyu zemin denenir.
+  for (const mode of ['gray', 'bin', 'inv']) {
+    const base = prepare(crop, mode);
+    for (const a of angles) {
+      const img = rotate(base, a);
+      cands.push({...await ocr(w, img), img});
+    }
+    cands.sort((a, b) => b.sc - a.sc);
+    if (cands[0].sc >= 75) break;
+  }
+  const best = cands[0];
+  const alts = [];
+  cands.slice(1).forEach(c => { if (c.text && c.sc >= 40 && norm(c.text) !== norm(best.text) && !alts.includes(c.text)) alts.push(c.text); });
+  return {text: best.text, conf: best.conf, alts, thumb: best.img.toDataURL('image/jpeg', 0.7)};
+}
+
+/* ---------- inceleme paneli ---------- */
+let pending = [];
+function showReview(res) {
+  pending = res.map(r => ({...r, use: !!r.text && !exists(r.text)}));
+  const box = $('rvList'); box.textContent = '';
+  $('rvTitle').textContent = res.length > 1 ? res.length + ' alan okundu – kontrol edin' : 'Okunan yazı – kontrol edin';
+  pending.forEach(p => {
+    const row = document.createElement('div'); row.className = 'rv';
+    const im = document.createElement('img'); im.src = p.thumb; im.alt = '';
+    const col = document.createElement('div');
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = p.text; inp.placeholder = 'Okunamadı – elle yazın';
+    const meta = document.createElement('div'); meta.className = 'row'; meta.style.marginTop = '6px'; meta.style.justifyContent = 'flex-start';
+    const b = document.createElement('span'); b.className = 'badge ' + (p.conf >= 70 ? 'hi' : 'lo'); b.textContent = p.text ? 'Güven %' + p.conf : 'Okunamadı';
+    b.style.flex = 'none';
+    const dup = document.createElement('span'); dup.className = 'badge dup'; dup.textContent = 'Listede var'; dup.style.flex = 'none';
+    meta.append(b, dup);
+    const lab = document.createElement('label'); const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = p.use;
+    lab.append(cb, document.createTextNode('Listeye ekle'));
+    const upd = () => { p.text = inp.value; dup.hidden = !exists(p.text); };
+    inp.oninput = () => { upd(); cb.checked = p.use = !!inp.value.trim(); };
+    cb.onchange = () => p.use = cb.checked;
+    upd();
+    col.append(inp, meta);
+    if (p.alts.length) {
+      const ch = document.createElement('div'); ch.className = 'chips';
+      const l = document.createElement('span'); l.className = 'mut'; l.textContent = 'Diğer okuma:'; ch.append(l);
+      p.alts.forEach(a => { const bb = document.createElement('button'); bb.textContent = a; bb.onclick = () => { inp.value = a; inp.oninput(); }; ch.append(bb); });
+      col.append(ch);
+    }
+    col.append(lab);
+    row.append(im, col); box.append(row);
+  });
+  $('review').hidden = false;
+  $('review').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  if (pending.length === 1) setTimeout(() => box.querySelector('input[type=text]').focus({preventScroll: true}), 50);
+}
+$('rvCancel').onclick = () => { $('review').hidden = true; pending = []; };
+$('rvAdd').onclick = () => {
+  let n = 0; pending.forEach(p => { if (p.use && add(p.text)) n++; });
+  $('review').hidden = true; pending = []; render();
+  toast(n ? n + ' klasör eklendi' : 'Eklenecek yazı seçilmedi');
+};
+
+/* ---------- kamera ---------- */
+let stream = null, vertical = true, busy = false;
+const vid = $('vid'), guide = $('guide');
+function layoutGuide() {
+  const t = +$('thick').value;
+  if (vertical) { guide.style.width = t + '%'; guide.style.height = '88%'; }
+  else { guide.style.width = '90%'; guide.style.height = (t * 0.75) + '%'; }
+}
+function setOri(v) {
+  vertical = v;
+  $('oriV').classList.toggle('on', v); $('oriH').classList.toggle('on', !v);
+  $('oriV').setAttribute('aria-pressed', v); $('oriH').setAttribute('aria-pressed', !v);
+  layoutGuide();
+}
+$('oriV').onclick = () => setOri(true);
+$('oriH').onclick = () => setOri(false);
+$('thick').oninput = layoutGuide;
+
+async function startCam() {
+  if (stream) return;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1080}}});
+    vid.srcObject = stream; await vid.play().catch(() => {});
+    $('camoff').hidden = true; $('readBtn').disabled = false;
+    const tr = stream.getVideoTracks()[0];
+    const caps = tr.getCapabilities ? tr.getCapabilities() : {};
+    $('torch').hidden = !caps.torch;
+    getWorker().catch(() => {});
+  } catch (e) {
+    stream = null;
+    $('camoff').querySelector('p').textContent = 'Kameraya erişilemedi. Tarayıcıda kamera iznini verin ya da Fotoğraf sekmesini kullanın.';
+  }
+}
+function stopCam() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; vid.srcObject = null; $('camoff').hidden = false; $('readBtn').disabled = true; $('torch').hidden = true;
+  $('camoff').querySelector('p').textContent = 'Kamera kapalı.';
+}
+$('camStart').onclick = startCam;
+let torchOn = false;
+$('torch').onclick = async () => {
+  try { torchOn = !torchOn; await stream.getVideoTracks()[0].applyConstraints({advanced: [{torch: torchOn}]}); $('torch').classList.toggle('on', torchOn); $('torch').setAttribute('aria-pressed', torchOn); }
+  catch (e) { toast('Fener açılamadı'); }
+};
+
+function grabGuide() {
+  const vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!vw || !vh) return null;
+  const V = $('view').getBoundingClientRect(), G = guide.getBoundingClientRect();
+  const s = Math.max(V.width / vw, V.height / vh);
+  const ox = (V.width - vw * s) / 2, oy = (V.height - vh * s) / 2;
+  let x = (G.left - V.left - ox) / s, y = (G.top - V.top - oy) / s, w = G.width / s, h = G.height / s;
+  x = Math.max(0, x); y = Math.max(0, y); w = Math.min(vw - x, w); h = Math.min(vh - y, h);
+  const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h);
+  c.getContext('2d').drawImage(vid, x, y, w, h, 0, 0, c.width, c.height);
+  return c;
+}
+$('readBtn').onclick = async () => {
+  if (busy) return;
+  const crop = grabGuide(); if (!crop) return;
+  busy = true; $('readBtn').disabled = true; guide.classList.add('busy'); vid.pause();
+  $('vmsg').textContent = 'Okunuyor…'; $('readBtn').textContent = 'Okunuyor…';
+  try { showReview([await readRegion(crop, vertical)]); }
+  catch (e) { toast('Okuma başarısız'); }
+  finally {
+    busy = false; $('readBtn').disabled = !stream; guide.classList.remove('busy'); vid.play().catch(() => {});
+    $('vmsg').textContent = 'Klasör sırtını çerçevenin içine getirin'; $('readBtn').textContent = 'Oku';
+  }
+};
+
+/* ---------- fotoğraf ---------- */
+const pcv = $('pcv'), pctx = pcv.getContext('2d');
+let photo = null, rects = [], sel = -1, drag = null;
+$('pickPhoto').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  const img = new Image(); img.src = URL.createObjectURL(f);
+  try { await img.decode(); } catch (e) { toast('Fotoğraf açılamadı'); return; }
+  const m = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+  photo = document.createElement('canvas');
+  photo.width = Math.round(img.naturalWidth * m); photo.height = Math.round(img.naturalHeight * m);
+  photo.getContext('2d').drawImage(img, 0, 0, photo.width, photo.height);
+  URL.revokeObjectURL(img.src);
+  pcv.width = photo.width; pcv.height = photo.height;
+  rects = []; sel = -1; $('photoTools').hidden = false; drawPhoto();
+  $('file').value = '';
+  getWorker().catch(() => {});
+};
+function drawPhoto() {
+  if (!photo) return;
+  pctx.drawImage(photo, 0, 0);
+  const lw = Math.max(3, photo.width / 300);
+  pctx.font = 'bold ' + Math.round(lw * 7) + 'px system-ui,sans-serif';
+  rects.forEach((r, i) => {
+    pctx.lineWidth = lw; pctx.strokeStyle = i === sel ? '#ffd54a' : '#3d7bff';
+    pctx.fillStyle = i === sel ? 'rgba(255,213,74,.18)' : 'rgba(61,123,255,.14)';
+    pctx.fillRect(r.x, r.y, r.w, r.h); pctx.strokeRect(r.x, r.y, r.w, r.h);
+    pctx.fillStyle = '#fff'; pctx.strokeStyle = '#000'; pctx.lineWidth = lw / 1.5;
+    pctx.strokeText(i + 1, r.x + lw * 2, r.y + lw * 8); pctx.fillText(i + 1, r.x + lw * 2, r.y + lw * 8);
+  });
+  if (drag && drag.cur) { const r = drag.cur; pctx.lineWidth = lw; pctx.setLineDash([lw * 3, lw * 2]); pctx.strokeStyle = '#fff'; pctx.strokeRect(r.x, r.y, r.w, r.h); pctx.setLineDash([]); }
+  $('readRects').disabled = !rects.length; $('readRects').textContent = 'Seçili alanları oku (' + rects.length + ')';
+  $('delRect').disabled = sel < 0;
+}
+function pt(e) { const b = pcv.getBoundingClientRect(); return {x: (e.clientX - b.left) * pcv.width / b.width, y: (e.clientY - b.top) * pcv.height / b.height}; }
+pcv.onpointerdown = e => { if (!photo) return; pcv.setPointerCapture(e.pointerId); drag = {s: pt(e), cur: null}; };
+pcv.onpointermove = e => {
+  if (!drag) return; const p = pt(e), s = drag.s;
+  drag.cur = {x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y)};
+  drawPhoto();
+};
+pcv.onpointerup = e => {
+  if (!drag) return; const r = drag.cur, s = drag.s; drag = null;
+  const min = photo.width / 60;
+  if (r && r.w > min && r.h > min) { rects.push(r); sel = rects.length - 1; }
+  else { sel = rects.findIndex(q => s.x >= q.x && s.x <= q.x + q.w && s.y >= q.y && s.y <= q.y + q.h); }
+  drawPhoto();
+};
+pcv.onpointercancel = () => { drag = null; drawPhoto(); };
+$('delRect').onclick = () => { if (sel >= 0) { rects.splice(sel, 1); sel = -1; drawPhoto(); } };
+$('clrRect').onclick = () => { rects = []; sel = -1; drawPhoto(); };
+$('splitBtn').onclick = () => {
+  if (!photo) return;
+  const n = Math.max(1, Math.min(40, +$('splitN').value || 1));
+  const w = photo.width / n; rects = [];
+  for (let i = 0; i < n; i++) rects.push({x: i * w, y: 0, w, h: photo.height});
+  sel = -1; drawPhoto();
+};
+$('readRects').onclick = async () => {
+  if (busy || !rects.length) return;
+  busy = true; $('readRects').disabled = true;
+  const out = [];
+  try {
+    await getWorker();
+    for (let i = 0; i < rects.length; i++) {
+      const r = rects[i];
+      $('readRects').textContent = 'Okunuyor ' + (i + 1) + ' / ' + rects.length + '…'; showProg((i + 0.5) / rects.length);
+      const c = document.createElement('canvas'); c.width = Math.round(r.w); c.height = Math.round(r.h);
+      c.getContext('2d').drawImage(photo, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+      out.push(await readRegion(c, r.h >= r.w));
+    }
+    showReview(out);
+  } catch (e) { toast('Okuma başarısız'); }
+  finally { busy = false; showProg(null); drawPhoto(); }
+};
+
+/* ---------- sekmeler ---------- */
+function tab(cam) {
+  $('tabCam').classList.toggle('on', cam); $('tabPhoto').classList.toggle('on', !cam);
+  $('tabCam').setAttribute('aria-selected', cam); $('tabPhoto').setAttribute('aria-selected', !cam);
+  $('camSec').hidden = !cam; $('photoSec').hidden = cam;
+  if (cam) startCam(); else stopCam();
+}
+$('tabCam').onclick = () => tab(true);
+$('tabPhoto').onclick = () => tab(false);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); });
+
+setOri(true); render();
+</script>
+</body>
+</html>
