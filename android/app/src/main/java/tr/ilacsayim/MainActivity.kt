@@ -108,6 +108,18 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- lisans ekranı ----------------
 
+    /** Android 15 uygulamayı ekranın kenarlarına kadar çizer: durum çubuğu, alt çubuk ve klavye kadar boşluk bırak. */
+    private fun insets(v: View, bg: Int): View {
+        v.setBackgroundColor(bg)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(v) { view, wi ->
+            val bars = wi.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val ime = wi.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        return v
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun showLock(early: Boolean) {
@@ -184,7 +196,8 @@ class MainActivity : AppCompatActivity() {
         col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
         web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
         web = null; scanner = null
-        setContentView(ScrollView(this).apply { addView(col) })
+        setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
     }
 
     // ---------------- uygulama ----------------
@@ -268,7 +281,8 @@ class MainActivity : AppCompatActivity() {
             onNew = { vibrate(60) })
         scanner = sc
         root.addView(sc, FrameLayout.LayoutParams(-1, -1))
-        setContentView(root)
+        setContentView(insets(root, 0xFFC8102E.toInt()))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
         // Sayım sırasında ekran kararmasın
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         w.loadUrl(START)
