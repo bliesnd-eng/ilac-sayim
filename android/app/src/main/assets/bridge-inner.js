@@ -38,7 +38,27 @@ try {
     b.type = 'button'; b.id = 'setTop';
     b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Ayarlar';
     b.setAttribute('style', 'min-height:40px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-weight:700');
-    b.onclick = () => { det.open = true; setTimeout(() => det.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
+    // Tam ekran Ayarlar sayfası: Ayarlar bölümü geçici olarak bu sayfaya taşınır
+    const ph = document.createComment('ayarlar');
+    const ov = document.createElement('div');
+    ov.id = 'setPage';
+    ov.setAttribute('style', 'position:fixed;inset:0;z-index:2000;background:var(--bg,#fff);color:var(--ink,#151515);overflow-y:auto;display:none');
+    ov.innerHTML = '<div style="position:sticky;top:0;z-index:1;background:var(--red,#c8102e);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px"><b style="font-size:20px">Ayarlar</b><button type="button" id="setClose" style="min-height:40px;padding:0 16px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;font-weight:700">Kapat</button></div><div class="wrap" id="setBody" style="padding-top:8px;padding-bottom:40px"></div>';
+    document.body.appendChild(ov);
+    const sm = det.querySelector('summary');
+    const closeSet = () => {
+      if (ov.style.display === 'none') return false;
+      ov.style.display = 'none'; document.body.style.overflow = '';
+      ph.replaceWith(det); det.open = false; if (sm) sm.style.display = '';
+      return true;
+    };
+    b.onclick = () => {
+      det.replaceWith(ph); ov.querySelector('#setBody').appendChild(det);
+      det.open = true; if (sm) sm.style.display = 'none';
+      ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
+    };
+    ov.querySelector('#setClose').onclick = closeSet;
+    window.__nBack = closeSet;
     row.appendChild(b);
     hw.insertBefore(row, hw.firstChild);
   }

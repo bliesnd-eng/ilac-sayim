@@ -98,6 +98,7 @@ class MainActivity : AppCompatActivity() {
                 when {
                     s != null && s.isOpen -> s.close()
                     w != null && w.canGoBack() -> w.goBack()
+                    w != null -> w.evaluateJavascript("window.__nBack ? window.__nBack() : false") { r -> if (r != "true") finish() }
                     else -> finish()
                 }
             }
