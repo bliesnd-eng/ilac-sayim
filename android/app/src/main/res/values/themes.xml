@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="red">#C8102E</color>
-    <style name="Theme.Ilac" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.Ilac" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/red</item>
         <item name="colorAccent">@color/red</item>
         <item name="android:statusBarColor">@color/red</item>
