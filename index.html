@@ -691,10 +691,26 @@ async function wasmDecode(canvas, opt) {
     return { text: r.text, fmt: r.format, pts: [q.topLeft, q.topRight, q.bottomRight, q.bottomLeft].filter(Boolean).map(p => P(p.x, p.y)) };
   });
 }
+/* Siyah zemine beyaz basılmış (ters renkli) karekodlar için: telefonun kendi okuyucusu bunları görmüyor,
+   her iki karede bir görüntünün renkleri ters çevrilip bir kez daha okutulur. */
+const invCv = document.createElement('canvas'), invCtx = invCv.getContext('2d');
+let invTurn = 0;
+async function nativeInv(canvas) {
+  if (!('filter' in invCtx)) return [];
+  invCv.width = canvas.width; invCv.height = canvas.height;
+  invCtx.filter = 'invert(1)'; invCtx.drawImage(canvas, 0, 0); invCtx.filter = 'none';
+  return (await native.detect(invCv)).map(b => ({ text: b.rawValue, fmt: b.format, pts: (b.cornerPoints || []).map(p => P(p.x, p.y)) }));
+}
 async function detect(canvas) {
   await nativeReady;
   if (native) {
-    try { return (await native.detect(canvas)).map(b => ({ text: b.rawValue, fmt: b.format, pts: (b.cornerPoints || []).map(p => P(p.x, p.y)) })); } catch (e) {}
+    try {
+      const r = (await native.detect(canvas)).map(b => ({ text: b.rawValue, fmt: b.format, pts: (b.cornerPoints || []).map(p => P(p.x, p.y)) }));
+      if (invTurn++ % 2 === 0) {
+        try { const ri = await nativeInv(canvas); for (const x of ri) if (!r.some(y => y.text === x.text)) r.push(x); } catch (e) {}
+      }
+      return r;
+    } catch (e) {}
   }
   await wasmReady;
   if (wasmOk) { try { return await wasmDecode(canvas); } catch (e) {} }
@@ -1292,7 +1308,7 @@ try {
 } catch (e) {}
 
 render();
-window.__test = { decode, parseGS1, clean, expTxt, add, buildText, get items() { return items; } };
+window.__test = { detect, decode, parseGS1, clean, expTxt, add, buildText, get items() { return items; } };
 }
 </script>
 </body>
