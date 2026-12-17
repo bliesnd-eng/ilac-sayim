@@ -17,3 +17,4 @@ Klasör sırtlarındaki yazıları telefon kamerasıyla okuyup alfabetik liste y
 - Kamera ile tek tek ya da tek fotoğraftan birden çok klasör okunur (yazı tanıma telefonda yapılır, fotoğraf gönderilmez).
 - Okunan yazı listeye eklenmeden önce kontrol edilip düzeltilebilir.
 - Liste Türkçe alfabeye göre sıralanır; metin (.txt), Excel (.csv), yazdır/PDF olarak dışa aktarılır.
+- Tek dosyalık sürüm: `klasor-listesi.html` (yazı tanıma içinde gömülü, internet gerekmez). `python3 klasor/tools/tek-dosya.py` ile yeniden üretilir.
