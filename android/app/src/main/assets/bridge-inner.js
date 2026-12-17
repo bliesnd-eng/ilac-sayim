@@ -28,3 +28,18 @@ try {
     sm.setAttribute('style', 'display:block;padding:14px 16px;margin:8px 0;border:2px solid var(--red,#c8102e);border-radius:12px;font-weight:700;cursor:pointer');
   }
 } catch (e) { console.warn('skt ayarı', e); }
+/* ---------- Başlıkta, sol üstte belirgin Ayarlar düğmesi ---------- */
+try {
+  const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
+  if (det && hw && !document.getElementById('setTop')) {
+    const row = document.createElement('div');
+    row.setAttribute('style', 'flex-basis:100%;display:flex;margin:-6px 0 6px');
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'setTop';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Ayarlar';
+    b.setAttribute('style', 'min-height:40px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-weight:700');
+    b.onclick = () => { det.open = true; setTimeout(() => det.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30); };
+    row.appendChild(b);
+    hw.insertBefore(row, hw.firstChild);
+  }
+} catch (e) { console.warn('ayarlar düğmesi', e); }
