@@ -6,8 +6,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Uygulamanın web sayfası. Önce telefondaki son kopya açılır (internet gerekmez),
- * arka planda yayındaki sitenin yenisi indirilir ve bir sonraki açılışta kullanılır.
+ * Uygulamanın web sayfası. Açılışta yayındaki sürüm denenir; olmazsa telefondaki
+ * kopya açılır ve arka planda yeniden denenir.
  * Sayfaya Android köprüsü eklenir.
  */
 object Page {
@@ -21,8 +21,11 @@ object Page {
      * hemen "aynı" der). İnternet yoksa telefondaki kopya, o da APK'dan eskiyse
      * APK'daki kopya açılır.
      */
+    /** Açılıştaki hızlı deneme başarısız olduysa true (arka planda yeniden denenir). */
+    @Volatile var needRetry = false
+
     fun html(ctx: Context): String {
-        refresh(ctx, 3000, 8000)
+        needRetry = refresh(ctx, 4000, 10000) == FAIL
         val c = cache(ctx)
         val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
         val cacheOk = c.exists() && c.length() > 10000 && prefs.getInt("ver", 0) >= BuildConfig.VERSION_CODE
@@ -87,29 +90,39 @@ object Page {
         else -> "application/octet-stream"
     }
 
-    /** Arka planda çağrılır. */
-    fun refresh(ctx: Context, connectMs: Int = 8000, readMs: Int = 30000) {
+    const val FAIL = 0
+    const val SAME = 1
+    const val NEW = 2
+
+    /** Yayındaki sayfayı indirir. FAIL / SAME (değişmemiş) / NEW (yeni kopya kaydedildi). */
+    fun refresh(ctx: Context, connectMs: Int = 8000, readMs: Int = 30000): Int {
+        var res = FAIL
         try {
             val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
-            val con = URL(LIVE).openConnection() as HttpURLConnection
+            // Sorgu eki, sunucu önbelleğinin en fazla 1 dakikalık eski kopya vermesini sağlar
+            val con = URL(LIVE + "?v=" + System.currentTimeMillis() / 60000).openConnection() as HttpURLConnection
             con.connectTimeout = connectMs; con.readTimeout = readMs
             con.useCaches = false
             val et = prefs.getString("etag", null)
             val fresh = cache(ctx).exists() && prefs.getInt("ver", 0) >= BuildConfig.VERSION_CODE
             if (et != null && fresh) con.setRequestProperty("If-None-Match", et)
             val rc = con.responseCode
-            if (rc == 304) prefs.edit().putInt("ver", BuildConfig.VERSION_CODE).apply()
+            if (rc == 304) { prefs.edit().putInt("ver", BuildConfig.VERSION_CODE).apply(); res = SAME }
             if (rc == 200) {
                 val body = con.inputStream.bufferedReader().use { it.readText() }
                 if (body.length > 10000 && body.contains("</html>")) {
                     val tmp = File(ctx.filesDir, "live.tmp")
                     tmp.writeText(body)
                     tmp.renameTo(cache(ctx))
-                    prefs.edit().putString("etag", con.getHeaderField("ETag")).putInt("ver", BuildConfig.VERSION_CODE).apply()
+                    val old = prefs.getString("etag", null)
+                    val et = con.getHeaderField("ETag")
+                    prefs.edit().putString("etag", et).putInt("ver", BuildConfig.VERSION_CODE).apply()
+                    res = if (old != null && old == et) SAME else NEW
                 }
             }
             con.disconnect()
         } catch (_: Exception) {
         }
+        return res
     }
 }

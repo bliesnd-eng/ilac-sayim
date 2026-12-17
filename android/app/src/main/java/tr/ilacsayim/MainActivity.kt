@@ -199,6 +199,8 @@ class MainActivity : AppCompatActivity() {
                 val u = req.url
                 if (u.host == HOST && (u.path == "/index.html" || u.path == "/" || u.path.isNullOrEmpty())) {
                     val html = Page.html(applicationContext)
+                    lastCheck = System.currentTimeMillis()
+                    if (Page.needRetry) checkPage()
                     return WebResourceResponse("text/html", "utf-8", ByteArrayInputStream(html.toByteArray(Charsets.UTF_8)))
                 }
                 if (u.host == HOST) {
@@ -321,8 +323,40 @@ class MainActivity : AppCompatActivity() {
         try { takePic.launch(u) } catch (e: Exception) { fileCb?.onReceiveValue(null); fileCb = null }
     }
 
+    @Volatile private var lastCheck = 0L
+    private var askOpen = false
+
+    /** Arka planda sitenin yeni hâline bakar; varsa yenilemeyi önerir. */
+    private fun checkPage() {
+        lastCheck = System.currentTimeMillis()
+        Thread {
+            if (Page.refresh(applicationContext) == Page.NEW) runOnUiThread {
+                val w = web ?: return@runOnUiThread
+                if (askOpen || isFinishing) return@runOnUiThread
+                if (scanner?.isOpen == true) { w.postDelayed({ checkPageAsk() }, 5000); return@runOnUiThread }
+                checkPageAsk()
+            }
+        }.start()
+    }
+
+    private fun checkPageAsk() {
+        val w = web ?: return
+        if (askOpen || isFinishing) return
+        if (scanner?.isOpen == true) { w.postDelayed({ checkPageAsk() }, 5000); return }
+        askOpen = true
+        AlertDialog.Builder(this)
+            .setTitle("Uygulama güncellendi")
+            .setMessage("Uygulamanın yeni hâli indirildi. Şimdi yenilensin mi? Sayımlarınız kaybolmaz.")
+            .setPositiveButton("Yenile") { _, _ -> web?.reload() }
+            .setNegativeButton("Sonra", null)
+            .setOnDismissListener { askOpen = false }
+            .show()
+    }
+
     override fun onResume() {
         super.onResume()
+        // Uygulamaya 5 dakikadan uzun süre sonra dönülürse yeni hâline bak
+        if (web != null && lastCheck > 0 && System.currentTimeMillis() - lastCheck > 5 * 60 * 1000) checkPage()
         // Uygulama açıkken süre dolarsa kilitle
         if (web != null && !lic.valid()) showLock(false)
     }
