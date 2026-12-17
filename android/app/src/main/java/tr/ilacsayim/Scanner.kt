@@ -135,6 +135,7 @@ class Scanner(
                 b.rawValue?.takeIf { it.isNotEmpty() }?.let { Found(it, b.format, b.boundingBox?.let { r -> RectF(r) }) }
             }.toMutableList()
             // Ters renkli (siyah zemin üstüne beyaz) karekodlar ayrı bir geçişte okunur
+            lastNormal = found.toList(); normAt = now
             if (now - invAt < 600) invFound.forEach { f -> if (found.none { it.raw == f.raw }) found += f }
             handle(found)
         }
@@ -146,7 +147,7 @@ class Scanner(
             override fun updateTransform(matrix: Matrix?) { sensorToTarget = matrix?.let { Matrix(it) }; ml.updateTransform(matrix) }
             override fun analyze(p: ImageProxy) {
                 frame++
-                if (frame % 2 == 0 && !invBusy.get()) {
+                if (!invBusy.get()) {
                     try { invertedPass(p, sc, sensorToTarget) } catch (_: Exception) { invBusy.set(false) }
                 }
                 ml.analyze(p)
@@ -168,6 +169,16 @@ class Scanner(
     private val invBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var invFound: List<Found> = emptyList()
     @Volatile private var invAt = 0L
+    private var lastNormal: List<Found> = emptyList()
+    private var normAt = 0L
+
+    companion object {
+        /** Parlaklığı ters çevirir ve kontrastı artırır (koyu zemin beyaza, beyaz baskı siyaha). */
+        val LUT = ByteArray(256) { y ->
+            val v = 255 - y
+            (((v - 50) * 255) / 170).coerceIn(0, 255).toByte()
+        }
+    }
 
     /** Görüntünün parlaklığını ters çevirip (Y düzlemi) ikinci kez okur. ImageProxy kapanmadan önce kopyalanır. */
     private fun invertedPass(p: ImageProxy, sc: BarcodeScanner, sensorToTarget: Matrix?) {
@@ -182,7 +193,7 @@ class Scanner(
             val n = minOf(rs, buf.remaining())
             buf.get(row, 0, n)
             val o = y * w
-            for (x in 0 until w) nv[o + x] = (255 - (row[x * ps].toInt() and 0xff)).toByte()
+            for (x in 0 until w) nv[o + x] = LUT[row[x * ps].toInt() and 0xff]
         }
         java.util.Arrays.fill(nv, w * h, nv.size, 128.toByte())
         // Tampon (döndürülmemiş) koordinatlarından ekran koordinatlarına
@@ -203,6 +214,13 @@ class Scanner(
                     Found(raw, b.format, if (toView != null) r else null)
                 }
                 invAt = System.currentTimeMillis()
+                // Ters renkli kod bulunduysa normal okumayı beklemeden işle
+                if (invFound.isNotEmpty()) post {
+                    if (!isOpen) return@post
+                    val all = invFound.toMutableList()
+                    if (System.currentTimeMillis() - normAt < 600) lastNormal.forEach { f -> if (all.none { it.raw == f.raw }) all += f }
+                    handle(all)
+                }
             } catch (_: Exception) {
             } finally { invBusy.set(false) }
         }
