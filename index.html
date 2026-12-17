@@ -703,16 +703,6 @@ async function detect(canvas) {
 
 /* ---------- tam ekran tarayıcı ---------- */
 const scr = $('#scr'), vid = $('#vid'), pimg = $('#pimg'), ov = $('#ov'), octx = ov.getContext('2d');
-/* iPhone'da bazı uygulama içi tarayıcılar (WhatsApp vb.) dik tutulan telefonda görüntüyü yan veriyor: döndürerek düzelt. */
-let rot = false;
-const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function fixRot() {
-  const W = ov.clientWidth, H = ov.clientHeight;
-  rot = mode === 'cam' && isIOS && H > W && vid.videoWidth > vid.videoHeight;
-  vid.style.cssText = rot ? 'inset:auto;left:50%;top:50%;width:' + H + 'px;height:' + W + 'px;transform:translate(-50%,-50%) rotate(90deg)' : '';
-}
-vid.addEventListener('resize', fixRot);
-vid.addEventListener('loadedmetadata', fixRot);
 const cv = $('#cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
 let mode = null, marks = [], sess = { n: 0, list: [] }, mediaSc = 1;
 function openScr(m) {
@@ -746,7 +736,7 @@ function drawMarks() {
   const dpr = window.devicePixelRatio || 1, W = ov.clientWidth, H = ov.clientHeight;
   if (ov.width !== Math.round(W * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, W, H);
-  const mw = mode === 'cam' ? (rot ? vid.videoHeight : vid.videoWidth) : pimg.naturalWidth, mh = mode === 'cam' ? (rot ? vid.videoWidth : vid.videoHeight) : pimg.naturalHeight;
+  const mw = mode === 'cam' ? vid.videoWidth : pimg.naturalWidth, mh = mode === 'cam' ? vid.videoHeight : pimg.naturalHeight;
   if (!mw || !mh) return;
   const f = fit(mw, mh, false);
   for (const m of marks) {
@@ -790,7 +780,6 @@ async function startCam() {
   } catch (e) { return camFail(e); }
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
-  fixRot();
   try { const t = stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
   try { track = stream.getVideoTracks()[0]; const c = track.getCapabilities ? track.getCapabilities() : {}; torchOn = false; $('#torchBtn').hidden = !c.torch; $('#torchBtn').textContent = 'Flaş'; $('#torchBtn').classList.remove('on'); } catch (e) {}
   hud(0, 0);
@@ -804,7 +793,7 @@ $('#torchBtn').onclick = async () => {
 function stopCam() {
   clearInterval(loopT); loopT = null; track = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = null; vid.srcObject = null; rot = false; vid.style.cssText = '';
+  stream = null; vid.srcObject = null;
 }
 function camFail(e) {
   closeScr();
@@ -816,9 +805,8 @@ async function tick() {
   busy = true;
   try {
     mediaSc = Math.min(1, 1920 / Math.max(vid.videoWidth, vid.videoHeight));
-    const vw = Math.round(vid.videoWidth * mediaSc), vh = Math.round(vid.videoHeight * mediaSc);
-    if (rot) { cv.width = vh; cv.height = vw; ctx.save(); ctx.translate(vh, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(vid, 0, 0, vw, vh); ctx.restore(); }
-    else { cv.width = vw; cv.height = vh; ctx.drawImage(vid, 0, 0, vw, vh); }
+    cv.width = Math.round(vid.videoWidth * mediaSc); cv.height = Math.round(vid.videoHeight * mediaSc);
+    ctx.drawImage(vid, 0, 0, cv.width, cv.height);
     const res = await detect(cv);
     if (mode !== 'cam') return;
     const ms = process(res, true), now = Date.now();
@@ -832,7 +820,7 @@ async function tick() {
 $('#camBtn').onclick = () => { beep(0, 1); startCam(); };
 $('#scrClose').onclick = closeScr;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && mode) closeScr(); });
-new ResizeObserver(() => { if (mode === 'cam') fixRot(); if (mode) drawMarks(); }).observe(ov);
+new ResizeObserver(() => { if (mode) drawMarks(); }).observe(ov);
 
 /* fotoğraf */
 $('#photoBtn').onclick = () => $('#photoIn').click();
