@@ -149,10 +149,18 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(share)
         val input = EditText(this).apply {
-            hint = "10 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 24f
+            hint = "10 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 26f
             gravity = Gravity.CENTER
+            setTextColor(0xFF151515.toInt()); setHintTextColor(0xFF8A8A8A.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFFF3F3F1.toInt()); cornerRadius = dp(10).toFloat()
+                setStroke(dp(2), 0xFFC8102E.toInt())
+            }
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            letterSpacing = 0.1f
         }
-        col.addView(input)
+        col.addView(t("Şifre", 14f, false, 0xFF5D5D5D.toInt()))
+        col.addView(input, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
         val err = t("", 15f, false, 0xFFC8102E.toInt())
         val ok = Button(this).apply {
             text = "Aç"
