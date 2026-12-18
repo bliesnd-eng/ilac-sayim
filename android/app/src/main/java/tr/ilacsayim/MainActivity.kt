@@ -209,7 +209,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(red)
         }
         val logo = android.widget.ImageView(this).apply {
-            setImageResource(R.mipmap.ic_launcher)
+            setImageResource(R.drawable.logo)
             alpha = 0f; scaleX = 0.4f; scaleY = 0.4f
         }
         col.addView(logo, LinearLayout.LayoutParams(dp(120), dp(120)))

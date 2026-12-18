@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Açılış ekranı logosu (vektör: her ekranda net) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="120dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M18,0 H82 A18,18 0 0 1 100,18 V82 A18,18 0 0 1 82,100 H18 A18,18 0 0 1 0,82 V18 A18,18 0 0 1 18,0 Z" />
+    <path android:fillColor="#C8102E"
+        android:pathData="M31,22 H71 V35 H45 V43.5 H67 V56.5 H45 V65 H71 V78 H31 Z" />
+</vector>

@@ -112,10 +112,18 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #toast{position:fixed;left:50%;bottom:124px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;display:none;gap:12px;align-items:center;z-index:5;max-width:calc(100% - 32px)}
 #toast button{min-height:32px;background:none;border-color:currentColor;color:inherit;padding:0 10px}
 #trial{background:#fff4d6;color:#5a3d00;border:1px solid #e8c770;border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#trial[hidden],#dTrial[hidden]{display:none}#trial .row,#dTrial .row{margin:0}#trial a,#dTrial a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#dTrial{background:#fff4d6;color:#5a3d00;border-radius:10px;padding:10px 12px;display:grid;gap:8px}
+#splash{position:fixed;inset:0;z-index:3000;background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .4s}
+#splash.out{opacity:0;pointer-events:none}
+#splash svg{width:120px;height:120px;opacity:0;transform:scale(.4);animation:spLogo 1s cubic-bezier(.34,1.56,.64,1) forwards}
+#splash b{font-size:30px;margin-top:20px;opacity:0;transform:translateY(24px);animation:spUp .8s ease-out .7s forwards}
+#splash span{font-size:16px;opacity:0;margin-top:6px;color:rgba(255,255,255,.9);animation:spIn .7s ease-out 1.3s forwards}
+@keyframes spLogo{to{opacity:1;transform:none}}@keyframes spUp{to{opacity:1;transform:none}}@keyframes spIn{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#view{transition:none}}
 </style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill="#fff" d="M18,0H82A18,18 0 0 1 100,18V82A18,18 0 0 1 82,100H18A18,18 0 0 1 0,82V18A18,18 0 0 1 18,0Z"/><path fill="#c8102e" d="M31,22H71V35H45V43.5H67V56.5H45V65H71V78H31Z"/></svg><b>Eczane İlaç Sayım</b><span>Karekod ile hızlı ilaç sayımı</span></div>
+<script>(function(){var s=document.getElementById('splash');if(window.AndroidBridge){s.remove();return;}setTimeout(function(){s.classList.add('out');setTimeout(function(){s.remove();},450);},3500);s.onclick=function(){s.classList.add('out');setTimeout(function(){s.remove();},450);};})();</script>
 <header><div class="wrap">
   <h1><i>E</i>İlaç sayımı</h1>
   <div class="cnt"><div><b id="nBox">0</b><span id="nBoxL">bu okutmada</span></div><div><b id="nKind">0</b><span>toplam kutu</span></div></div>
