@@ -226,18 +226,16 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <div id="toast"><span id="toastTxt"></span><button type="button" id="toastBtn">Geri al</button></div>
 
 <div id="intro" hidden><div class="lk">
-  <h2>Hoş geldiniz</h2>
-  <p>Eczane İlaç Sayım ile ilaç kutularındaki karekodları kamerayla okutup sayabilir, listeyi .txt dosyası olarak paylaşabilirsiniz.</p>
-  <ul>
-    <li>Site, bu telefona özel bir şifreyle çalışır.</li>
-    <li>Şifre için aşağıdaki cihaz kodunu uygulama sahibine iletin.</li>
-    <li>Şifreyi bir sonraki ekranda girebilirsiniz.</li>
-  </ul>
-  <p class="box">Ücretsiz denemek isterseniz Android uygulamasını indirin: 7 gün boyunca toplam 100 karekod paylaşabilirsiniz.</p>
-  <a class="btn" style="background:var(--ink)" href="https://github.com/bliesnd-eng/ilac-sayim/releases/latest" target="_blank" rel="noopener">Android uygulamasını indir</a>
+  <h2 id="inH">Deneme sürümü</h2>
+  <p>Hoş geldiniz! Eczane İlaç Sayım ile ilaç kutularındaki karekodları kamerayla okutup sayabilir, listeyi .txt dosyası olarak paylaşabilirsiniz.</p>
+  <ul id="inL"></ul>
+  <p class="box" id="inBox"></p>
+  <p>Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel şifre verilecek.</p>
   <p class="lkc">Cihaz kodu<b id="inDev"></b></p>
   <a class="btn waL" style="background:#25d366" href="#" target="_blank" rel="noopener">WhatsApp ile iletişime geç</a>
   <button class="pri ok" id="inOk" type="button">Anladım</button>
+  <button type="button" id="inPw" style="min-height:52px">Şifrem var</button>
+  <a class="btn" style="background:var(--ink)" href="https://github.com/bliesnd-eng/ilac-sayim/releases/latest" target="_blank" rel="noopener">Android uygulamasını indir</a>
   <small>Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.</small>
 </div></div>
 <div id="lock" hidden><div class="lk">
@@ -1172,15 +1170,16 @@ function openDone(bid) {
   trialNew = [];
   if (trial && !AB) {
     // Sitede: daha önce paylaşılanlar serbest, yeniler kalan hak kadar
-    const used = trialUsed(); let left = TRIAL_MAX - used.size;
-    its = its.filter(o => { if (used.has(o.k)) return true; if (left > 0) { left--; trialNew.push(o.k); return true; } return false; });
+    const used = trialUsed(); let left = trialLeft();
+    const closed = !!LIC.exp || trialBad || trialExpired();
+    its = its.filter(o => { if (closed) return false; if (used.has(o.k)) return true; if (left > 0) { left--; trialNew.push(o.k); return true; } return false; });
   }
   $('#dTrial').hidden = !trial;
   const tl = trialLeft();
   $('#dTrialTx').innerHTML = !trial ? '' : AB
     ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.'
     : its.length < all
-      ? (its.length ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, hakkınız kadar olan ' + its.length + ' tanesi dosyaya eklendi. Toplam deneme hakkı ' + TRIAL_MAX + ' karekod. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Paylaşmak için şifre gerekir; iletişime geçin.')
+      ? (its.length ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, hakkınız kadar olan ' + its.length + ' tanesi dosyaya eklendi. Toplam deneme hakkı ' + TRIAL_MAX + ' karekod. Fazlası için iletişime geçin.' : (trialDays() === 0 ? '<b>' + (LIC.exp ? 'Şifrenizin süresi doldu.' : 'Deneme süresi doldu.') + '</b> Paylaşmak için şifre gerekir; iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Paylaşmak için şifre gerekir; iletişime geçin.'))
       : '<b>Deneme sürümü:</b> toplam ' + TRIAL_MAX + ' karekod paylaşabilirsiniz. Bu paylaşımdan sonra kalan hak: <b>' + (tl - trialNew.length) + '</b>.';
   if (!its.length) { $('#dTitle').textContent = 'Deneme hakkı doldu'; $('#dInfo').textContent = ''; $('#dPre').textContent = ''; ['#shareBtn', '#txtShareBtn', '#dlBtn', '#copyBtn'].forEach(q => { $(q).hidden = true; }); $('#dHint').textContent = ''; $('#dDone').showModal(); return; }
   $('#copyBtn').hidden = false;
@@ -1315,41 +1314,83 @@ $('#rsIn').onchange = async e => {
 
 /* ---------- lisans (APK'daki düzenin aynısı; APK içinde APK'nın kilidi geçerli) ---------- */
 const LIC = (() => {
-  const K = 'ilacSayim.lic.v1', B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  /* Sitedeki şifre kilidi (zorlaştırılmış):
+     - Cihaz kodu bu tarayıcının özelliklerine (ekran, işlemci, saat dilimi) ve rastgele bir tohuma bağlıdır;
+       kayıt başka telefona kopyalanırsa kod değişir, eski şifre çalışmaz.
+     - Kayıt imzalıdır: elle değiştirilirse (ör. bitiş tarihi) geçersiz sayılır ve yeni cihaz kodu üretilir.
+     - Bitiş tarihi saklanmaz; saklanan şifre her açılışta yeniden doğrulanır.
+     - 5 yanlış denemeden sonra giderek uzayan bekleme süresi. */
+  const K = 'ilacSayim.lic.v2', K1 = 'ilacSayim.lic.v1', B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const W = [72,255,138,134,92,67,138,90,199,196,129,177,153,90,203,215,61,19,27,215,134,244,153,150,60,191,39,159,237,29,29,196];
-  let L = store.get(K, null);
-  if (!L || !L.dev) {
-    const r = new Uint8Array(8); crypto.getRandomValues(r);
-    const c = [...r].map(x => B32[x % 32]).join('');
-    L = { dev: c.slice(0, 4) + '-' + c.slice(4), exp: 0, last: 0 }; store.set(K, L);
-  }
-  const now = () => { const n = Math.max(Date.now(), L.last || 0); if (n > (L.last || 0) + 6e4) { L.last = n; store.set(K, L); } return n; };
+  const enc = t => new TextEncoder().encode(t);
+  let kp = null;
+  const key = () => kp || (kp = crypto.subtle.importKey('raw', new Uint8Array(W.map((b, i) => b ^ ((0x3C + i * 29) & 0xFF))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']));
+  const hm = async t => new Uint8Array(await crypto.subtle.sign('HMAC', await key(), enc(t)));
+  const hex = a => [...a].map(x => x.toString(16).padStart(2, '0')).join('');
+  const fp = () => { try { const w = screen.width, h = screen.height; return [Math.min(w, h), Math.max(w, h), navigator.hardwareConcurrency || 0, navigator.platform || '', Intl.DateTimeFormat().resolvedOptions().timeZone || ''].join('|'); } catch (e) { return 'x'; } };
+  const body = S => ['v2', S.seed, S.fp, S.dev, S.legacy ? 1 : 0, S.pw || '', S.f || 0, S.u || 0].join('|');
+  const sign = async S => { S.sig = hex(await hm('lic|' + body(S))).slice(0, 32); store.set(K, S); };
   const endOf = yymm => new Date(2000 + +yymm.slice(0, 2), +yymm.slice(2, 4), 1).getTime();
-  async function chk(yymm) {
-    const k = await crypto.subtle.importKey('raw', new Uint8Array(W.map((b, i) => b ^ ((0x3C + i * 29) & 0xFF))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const h = new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(L.dev + '|' + yymm)));
+  let S = null, exp = 0, okReady = false;
+  async function chk(dev, yymm) {
+    const h = await hm(dev + '|' + yymm);
     return String((((h[0] & 0x7f) * 2 ** 24) + (h[1] << 16) + (h[2] << 8) + h[3]) % 1000000).padStart(6, '0');
   }
+  async function fresh(f) {
+    const r = new Uint8Array(16); crypto.getRandomValues(r);
+    const seed = hex(r), h = await hm('dev|' + seed + '|' + f);
+    const c = [...h.slice(0, 8)].map(x => B32[x % 32]).join('');
+    return { seed, fp: f, dev: c.slice(0, 4) + '-' + c.slice(4), legacy: 0, pw: '', f: 0, u: 0, last: Date.now() };
+  }
+  const ready = (async () => {
+    const f = fp();
+    try {
+      let s = store.get(K, null), good = false;
+      if (s && s.sig && s.fp === f) good = hex(await hm('lic|' + body(s))).slice(0, 32) === s.sig;
+      if (good) S = s;
+      else if (!s) {
+        // eski kayıttan geçiş: cihaz kodu korunur (verilen şifre çalışsın), şifre yeniden girilir
+        const old = store.get(K1, null);
+        S = old && old.dev && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(old.dev)
+          ? { seed: '', fp: f, dev: old.dev, legacy: 1, pw: '', f: 0, u: 0, last: old.last || 0 }
+          : await fresh(f);
+        await sign(S);
+      } else { S = await fresh(f); await sign(S); }
+      if (S.pw) {
+        const y = S.pw.slice(0, 4);
+        if (S.pw.slice(4) === await chk(S.dev, y)) exp = endOf(y); else { S.pw = ''; await sign(S); }
+      }
+    } catch (e) { S = S || { dev: '', last: 0 }; }
+    okReady = true;
+  })();
+  const now = () => { if (!S) return Date.now(); const n = Math.max(Date.now(), S.last || 0); if (n > (S.last || 0) + 6e4) { S.last = n; store.set(K, S); } return n; };
   async function unlock(input) {
+    await ready;
+    if (!S || !S.dev) return 3;
+    if ((S.u || 0) > Date.now()) return 4;
     const d = String(input).replace(/\D/g, '');
-    if (d.length !== 10) return 1;
+    const fail = async () => { S.f = (S.f || 0) + 1; if (S.f >= 5) S.u = Date.now() + Math.min(36e5, 3e4 * 2 ** (S.f - 5)); await sign(S); return 1; };
+    if (d.length !== 10) return fail();
     const yymm = d.slice(0, 4), m = +yymm.slice(2);
-    if (m < 1 || m > 12) return 1;
-    let ok = false; try { ok = d.slice(4) === await chk(yymm); } catch (e) { return 3; }
-    if (!ok) return 1;
+    if (m < 1 || m > 12) return fail();
+    let ok = false; try { ok = d.slice(4) === await chk(S.dev, yymm); } catch (e) { return 3; }
+    if (!ok) return fail();
     const e = endOf(yymm);
-    if (e <= now()) return 2;
-    if (e > (L.exp || 0)) { L.exp = e; store.set(K, L); }
+    if (e <= now()) { S.f = 0; S.u = 0; await sign(S); return 2; }
+    if (e > exp) { exp = e; S.pw = d; }
+    S.f = 0; S.u = 0; await sign(S);
     return 0;
   }
-  const valid = () => now() < (L.exp || 0);
-  const daysLeft = () => Math.max(0, Math.ceil(((L.exp || 0) - now()) / 864e5));
-  return { get dev() { return L.dev; }, get exp() { return L.exp; }, unlock, valid, daysLeft };
+  const valid = () => okReady && now() < exp;
+  const daysLeft = () => Math.max(0, Math.ceil((exp - now()) / 864e5));
+  return { get dev() { return S ? S.dev : ''; }, get exp() { return exp; }, get last() { return S ? S.last || 0 : 0; }, get wait() { return S ? Math.max(0, (S.u || 0) - Date.now()) : 0; }, ready, unlock, valid, daysLeft, mac: async t => hex(await hm('t|' + t)).slice(0, 32) };
 })();
 /* Deneme sürümü: şifre yoksa (ya da süresi dolduysa) uygulama açılır, ama paylaşılan dosyaya en fazla 50 karekod eklenir. */
-/* SITE_TRIAL false: tarayıcıda (APK dışında) deneme yok, şifresiz site kilitli kalır.
+/* SITE_TRIAL true: tarayıcıda da deneme var (ilk açılıştan sonra TRIAL_DAYS gün, toplam TRIAL_MAX karekod).
+   Hak tarayıcı hafızasında tutulur; tarayıcı verisi silinirse sıfırlanır (kullanıcı bunu kabul etti).
+   false yapılırsa tarayıcıda deneme kapanır, şifresiz site kilitli kalır.
    Tarayıcı verisi silinince deneme hakkı sıfırlanacağı için asıl deneme sürümü APK'dadır. */
-const SITE_TRIAL = false;
+const SITE_TRIAL = true, TRIAL_DAYS = 7, TSKEY = 'ilacSayim.trialStart.v1';
 const TRIAL_MAX = 100, OWNER_WA = '905452985687', TKEY = 'ilacSayim.trial.v1';
 const AB = window.AndroidBridge;
 let trialNew = [];
@@ -1357,16 +1398,37 @@ function isTrial() {
   if (AB) { try { return typeof AB.isTrial === 'function' ? !!AB.isTrial() : false; } catch (e) { return false; } }
   return SITE_TRIAL && !LIC.valid();
 }
+/* Deneme kaydı imzalıdır: elle değiştirilirse (başlangıç tarihi, paylaşılanlar) deneme hakkı kapanır. */
+const TGKEY = 'ilacSayim.trialSig.v1';
+let trialBad = false;
+const trialBody = () => String(store.get(TSKEY, 0)) + '|' + store.get(TKEY, []).join(',');
+async function trialSign() { try { store.set(TGKEY, await LIC.mac(trialBody())); } catch (e) {} }
+async function trialVerify() {
+  if (AB) return;
+  try {
+    const had = store.get(TSKEY, 0), sig = store.get(TGKEY, '');
+    if (!had && !store.get(TKEY, []).length) { trialStart(); return; }
+    if (sig !== await LIC.mac(trialBody())) trialBad = true;
+  } catch (e) {}
+}
+function trialStart() { let t = +store.get(TSKEY, 0); if (!t) { t = Date.now(); store.set(TSKEY, t); trialSign(); } return t; }
+function trialEnd() { return trialStart() + TRIAL_DAYS * 864e5; }
+function trialExpired() { if (AB) return trialDays() === 0; return Math.max(Date.now(), LIC.last || 0) >= trialEnd(); }
 function trialUsed() { return new Set(store.get(TKEY, [])); }
 function trialLeft() {
   if (AB) { try { return typeof AB.trialLeft === 'function' ? AB.trialLeft() : TRIAL_MAX; } catch (e) { return TRIAL_MAX; } }
+  if (LIC.exp || trialBad || trialExpired()) return 0;
   return Math.max(0, TRIAL_MAX - trialUsed().size);
 }
-function trialDays() { if (AB) { try { return typeof AB.trialDays === 'function' ? AB.trialDays() : -1; } catch (e) {} } return -1; }
+function trialDays() {
+  if (AB) { try { return typeof AB.trialDays === 'function' ? AB.trialDays() : -1; } catch (e) {} return -1; }
+  if (LIC.exp || trialBad) return 0;
+  return Math.max(0, Math.ceil((trialEnd() - Date.now()) / 864e5));
+}
 function trialCommit() {
   if (AB || !trialNew.length) { lockUi(); return; }
   const u = trialUsed(); trialNew.forEach(k => { if (u.size < TRIAL_MAX) u.add(k); }); trialNew = [];
-  store.set(TKEY, [...u]); lockUi();
+  store.set(TKEY, [...u]); trialSign(); lockUi();
 }
 function devCode() { if (AB) { try { if (typeof AB.deviceCode === 'function') return AB.deviceCode(); } catch (e) {} return ''; } return LIC.dev; }
 function waUrl() { const c = devCode(); return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için şifre istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); }
@@ -1380,7 +1442,7 @@ $('#lkClose').onclick = () => { lockOpen = false; lockUi(); };
 function lockUi() {
   const tr = isTrial();
   $('#trial').hidden = !tr;
-  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
+  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.' : '<b>' + (LIC.exp && !AB ? 'Şifrenizin süresi doldu.' : trialDays() === 0 ? 'Deneme süresi doldu.' : 'Deneme hakkınız doldu.') + '</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
   document.querySelectorAll('.waL').forEach(a => { a.href = waUrl(); });
   if (AB) return;
   const need = !LIC.valid();
@@ -1398,13 +1460,32 @@ function lockUi() {
 $('#lkBtn').onclick = async () => {
   const r = await LIC.unlock($('#lkIn').value);
   if (r === 0) { $('#lkIn').value = ''; $('#lkMsg').textContent = ''; lockOpen = false; lockUi(); toast('Kilit açıldı. ' + LIC.daysLeft() + ' gün geçerli.'); return; }
-  $('#lkMsg').textContent = r === 2 ? 'Bu şifrenin süresi dolmuş.' : r === 3 ? 'Bu tarayıcı şifreyi doğrulayamıyor. Sayfayı https ile açın.' : 'Şifre yanlış. Cihaz kodunu kontrol edip yeniden deneyin.';
+  $('#lkMsg').textContent = r === 4 ? 'Çok fazla yanlış deneme. ' + Math.ceil(LIC.wait / 1000) + ' saniye sonra yeniden deneyin.' : r === 2 ? 'Bu şifrenin süresi dolmuş.' : r === 3 ? 'Bu tarayıcı şifreyi doğrulayamıyor. Sayfayı https ile açın.' : 'Şifre yanlış. Cihaz kodunu kontrol edip yeniden deneyin.';
 };
 $('#lkIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#lkBtn').click(); });
 lockUi();
+LIC.ready.then(trialVerify).then(() => { lockUi(); showIntro(); });
 // Şifresiz açılışta (açılış animasyonunun arkasında) bilgilendirme ekranı; "Anladım" ile şifre ekranına geçilir
-if (!AB && !LIC.valid()) { $('#inDev').textContent = LIC.dev; $('#intro').hidden = false; }
-$('#inOk').onclick = () => { $('#intro').hidden = true; try { $('#lkIn').focus(); } catch (e) {} };
+function showIntro() {
+  if (AB || LIC.valid()) return;
+  trialStart();
+  const exp = !!LIC.exp, d = trialDays(), l = trialLeft();
+  $('#inDev').textContent = LIC.dev;
+  $('#inH').textContent = exp ? 'Kullanım süresi doldu' : 'Deneme sürümü';
+  $('#inL').innerHTML = (exp
+    ? ['Şifrenizin süresi doldu. Okutmaya devam edebilirsiniz, ancak dosya paylaşmak için yeni şifre gerekir.']
+    : ['Kamera ile okutma ve bütün özellikler açıktır.', 'Deneme süresi ilk açılıştan itibaren ' + TRIAL_DAYS + ' gündür.',
+       'Bu süre içinde toplam ' + TRIAL_MAX + ' karekod paylaşabilirsiniz (.txt dosyası, indirme ya da kopyalama).',
+       'Daha önce paylaştığınız karekodları tekrar paylaşmak hakkınızdan düşmez.', 'Deneme sürümünde yedek dosyası alınamaz.']
+  ).map(x => '<li>' + esc(x) + '</li>').join('');
+  $('#inBox').hidden = exp;
+  $('#inBox').textContent = d === 0 ? 'Deneme süreniz doldu. Paylaşmak için şifre gerekir.' : 'Kalan hakkınız: ' + l + ' karekod · ' + d + ' gün';
+  $('#intro').hidden = false;
+}
+// Kilit ekranı geliştirici araçlarıyla kaldırılırsa geri koy
+try { new MutationObserver(() => { if (!AB && lockOpen && !LIC.valid() && ($('#lock').hidden || !document.querySelector('main').inert)) lockUi(); }).observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['hidden', 'inert', 'style'] }); } catch (e) {}
+$('#inOk').onclick = () => { $('#intro').hidden = true; };
+$('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 setInterval(lockUi, 60000);
 if (!window.AndroidBridge && LIC.valid() && LIC.daysLeft() <= 30) setTimeout(() => toast('Şifrenin süresi ' + LIC.daysLeft() + ' gün sonra doluyor.'), 1500);
 
