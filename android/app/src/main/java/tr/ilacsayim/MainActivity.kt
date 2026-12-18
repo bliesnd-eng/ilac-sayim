@@ -55,6 +55,8 @@ class MainActivity : AppCompatActivity() {
         const val START = "https://$HOST/index.html"
         const val OWNER_WA = "905452985687"
         const val RELEASES = "https://api.github.com/repos/bliesnd-eng/ilac-sayim/releases/latest"
+        /** Deneme sürümünde (şifre yok ya da süresi dolmuş) bir paylaşımdaki en fazla karekod. */
+        const val TRIAL_MAX = 50
     }
 
     private lateinit var lic: License
@@ -103,7 +105,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        if (lic.valid()) startApp() else showLock(false)
+        // Şifre yoksa da uygulama açılır: deneme sürümünde paylaşım 50 karekodla sınırlı.
+        startApp()
     }
 
     // ---------------- lisans ekranı ----------------
@@ -133,24 +136,19 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(6), 0, dp(6)); setTextIsSelectable(true)
         }
         val first = !lic.activated()
-        col.addView(t(when { early -> "Kullanım süresini uzat"; first -> "Uygulamayı etkinleştir"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
+        val trial = !lic.valid()
+        col.addView(t(when { !trial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
         col.addView(t(when {
-            early -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
-            first -> "Uygulamayı kullanmak için şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
-            else -> "Uygulamayı kullanmaya devam etmek için yeni şifre girin. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
+            !trial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
+            first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık, ancak paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
+            else -> "Uygulama deneme sürümüne geçti: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
         }, 16f))
         col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
         col.addView(t(lic.deviceCode(), 34f, true))
         val wa = Button(this).apply {
             text = "WhatsApp ile uygulama sahibine gönder"
             setBackgroundColor(0xFF25D366.toInt()); setTextColor(Color.WHITE)
-            setOnClickListener {
-                val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
-                val u = Uri.parse("https://wa.me/$OWNER_WA?text=" + Uri.encode(msg))
-                try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "WhatsApp açılamadı. Cihaz kodunu 0545 298 56 87 numarasına iletin.", Toast.LENGTH_LONG).show()
-                }
-            }
+            setOnClickListener { contactOwner() }
         }
         col.addView(wa)
         val share = Button(this).apply {
@@ -192,7 +190,7 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(ok)
         col.addView(err)
-        if (early) col.addView(Button(this).apply { text = "Vazgeç"; setOnClickListener { startApp() } })
+        col.addView(Button(this).apply { text = if (trial) "Deneme sürümüyle devam et" else "Vazgeç"; setOnClickListener { startApp() } })
         col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
         web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
         web = null; scanner = null
@@ -288,6 +286,13 @@ class MainActivity : AppCompatActivity() {
         w.loadUrl(START)
         checkUpdate()
 
+        validAtStart = lic.valid()
+        if (!validAtStart) {
+            if (lic.activated()) trialDialog("Kullanım süresi doldu",
+                "Uygulama deneme sürümüne geçti. Okutmaya devam edebilirsiniz, ancak paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin ya da uygulama sahibiyle iletişime geçin.", null)
+            else Toast.makeText(this, "Deneme sürümü: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir.", Toast.LENGTH_LONG).show()
+            return
+        }
         val left = lic.daysLeft()
         if (left <= 30) {
             AlertDialog.Builder(this)
@@ -380,8 +385,13 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Uygulamaya 5 dakikadan uzun süre sonra dönülürse yeni hâline bak
         if (web != null && lastCheck > 0 && System.currentTimeMillis() - lastCheck > 5 * 60 * 1000) checkPage()
-        // Uygulama açıkken süre dolarsa kilitle
-        if (web != null && !lic.valid()) showLock(false)
+        // Uygulama açıkken süre dolarsa deneme sürümüne geç
+        if (web != null && validAtStart && !lic.valid()) {
+            validAtStart = false
+            web?.reload()
+            trialDialog("Kullanım süresi doldu",
+                "Uygulama deneme sürümüne geçti: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin.", null)
+        }
     }
 
     private fun vibrate(ms: Long) {
@@ -391,6 +401,54 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
             else @Suppress("DEPRECATION") v.vibrate(ms)
         } catch (_: Exception) {}
+    }
+
+    private var validAtStart = false
+
+    private fun contactOwner() {
+        val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
+        val u = Uri.parse("https://wa.me/$OWNER_WA?text=" + Uri.encode(msg))
+        try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {
+            Toast.makeText(this, "WhatsApp açılamadı. Cihaz kodunu 0545 298 56 87 numarasına iletin.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** Deneme sürümü uyarısı. go verilirse "devam" düğmesi de çıkar. */
+    private fun trialDialog(title: String, msg: String, goText: String?, go: (() -> Unit)? = null) {
+        if (isFinishing) return
+        val b = AlertDialog.Builder(this).setTitle(title).setMessage(msg)
+            .setNeutralButton("İletişime geç") { _, _ -> contactOwner() }
+        if (go != null) b.setPositiveButton(goText ?: "Devam") { _, _ -> go() }.setNegativeButton("Vazgeç", null)
+        else b.setPositiveButton("Şifre gir") { _, _ -> showLock(true) }.setNegativeButton("Kapat", null)
+        b.show()
+    }
+
+    private val codeLine = Regex("""\d{8,}""")
+
+    /**
+     * Deneme sürümünde uygulamadan çıkan her metin buradan geçer (paylaş, indir, kopyala).
+     * Satır satır karekod listesi en fazla TRIAL_MAX karekoda kısaltılır; yedek (.json) TRIAL_MAX kutudan fazlaysa verilmez.
+     */
+    private fun limited(name: String, text: String, out: (String) -> Unit) {
+        if (lic.valid()) { out(text); return }
+        if (name.lowercase(Locale.ROOT).endsWith(".json") || text.trimStart().startsWith("{")) {
+            val n = try { org.json.JSONObject(text).optJSONArray("items")?.length() ?: 0 } catch (_: Exception) { -1 }
+            if (n in 0..TRIAL_MAX) { out(text); return }
+            if (n > TRIAL_MAX) {
+                trialDialog("Deneme sürümü",
+                    "Yedek dosyası bütün karekodları içerdiği için deneme sürümünde en fazla $TRIAL_MAX kutuluk sayım yedeklenebilir. Bu sayımda $n kutu var. Fazlası için iletişime geçin.", null)
+                return
+            }
+        }
+        val lines = text.split("\n")
+        val total = lines.count { codeLine.containsMatchIn(it) }
+        if (total <= TRIAL_MAX) { out(text); return }
+        var kept = 0
+        val cut = lines.filter { l -> if (!codeLine.containsMatchIn(l)) true else if (kept < TRIAL_MAX) { kept++; true } else false }
+        val shortText = cut.joinToString("\n")
+        trialDialog("Deneme sürümü",
+            "Deneme sürümünde paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenebilir. Bu listede $total karekod var; yalnızca ilk $TRIAL_MAX karekod gönderilecek. Fazlası için uygulama sahibiyle iletişime geçin.",
+            "İlk $TRIAL_MAX karekodu gönder") { out(shortText) }
     }
 
     private fun shareTxtFile(name: String, text: String) {
@@ -421,17 +479,27 @@ class MainActivity : AppCompatActivity() {
     } catch (e: Exception) { false }
 
     inner class Bridge {
-        @JavascriptInterface fun shareFile(name: String, text: String) = runOnUiThread { shareTxtFile(name, text) }
+        @JavascriptInterface fun shareFile(name: String, text: String) = runOnUiThread { limited(name, text) { shareTxtFile(name, it) } }
         @JavascriptInterface fun shareText(title: String, text: String) = runOnUiThread {
-            startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Paylaş"))
+            limited(title, text) { t ->
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, t), "Paylaş"))
+            }
         }
         @JavascriptInterface fun saveFile(name: String, text: String) = runOnUiThread {
-            val ok = saveToDownloads(name.replace(Regex("[\\\\/:*?\"<>|]"), "_"), text)
-            Toast.makeText(this@MainActivity, if (ok) "İndirilenler klasörüne kaydedildi: $name" else "Kaydedilemedi", Toast.LENGTH_LONG).show()
+            limited(name, text) { t ->
+                val ok = saveToDownloads(name.replace(Regex("[\\\\/:*?\"<>|]"), "_"), t)
+                Toast.makeText(this@MainActivity, if (ok) "İndirilenler klasörüne kaydedildi: $name" else "Kaydedilemedi", Toast.LENGTH_LONG).show()
+            }
         }
         @JavascriptInterface fun copy(text: String) = runOnUiThread {
-            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("liste", text))
+            limited("liste.txt", text) { t ->
+                (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("liste", t))
+            }
         }
+        @JavascriptInterface fun isTrial(): Boolean = !lic.valid()
+        @JavascriptInterface fun trialMax(): Int = TRIAL_MAX
+        @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
+        @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }
         @JavascriptInterface fun daysLeft(): Int = lic.daysLeft().toInt()
         @JavascriptInterface fun renew() = runOnUiThread { showLock(true) }
