@@ -447,7 +447,7 @@ class MainActivity : AppCompatActivity() {
         var total = 0
         val fresh = LinkedHashSet<String>()
         val dropped = HashSet<Int>()
-        var left = trial.left()
+        var left = trialLeft()
         lines.forEachIndexed { i, l ->
             if (!codeLine.containsMatchIn(l)) return@forEachIndexed
             total++
@@ -458,10 +458,14 @@ class MainActivity : AppCompatActivity() {
         val go: (String) -> Unit = { t ->
             trial.mark(fresh)
             out(t)
-            Toast.makeText(this, if (trial.left() > 0) "Deneme sürümü: kalan paylaşım hakkı ${trial.left()} karekod." else "Deneme hakkınız doldu.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, if (trialLeft() > 0) "Deneme sürümü: kalan paylaşım hakkı ${trial.left()} karekod." else "Deneme hakkınız doldu.", Toast.LENGTH_LONG).show()
         }
         if (dropped.isEmpty()) { go(text); return }
         val sendable = total - dropped.size
+        if (sendable == 0 && lic.activated()) {
+            trialDialog("Kullanım süresi doldu", "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+            return
+        }
         if (sendable == 0) {
             trialDialog("Deneme hakkınız doldu",
                 "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir ve bu hak kullanıldı. Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
@@ -472,6 +476,9 @@ class MainActivity : AppCompatActivity() {
             "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir. Bu listede $total karekod var; yalnızca $sendable tanesi gönderilecek, gerisi için hakkınız kalmadı. Fazlası için uygulama sahibiyle iletişime geçin.",
             "$sendable karekodu gönder") { go(shortText) }
     }
+
+    /** Şifresi olup süresi dolan telefonda deneme hakkı yoktur. */
+    private fun trialLeft(): Int = if (lic.activated()) 0 else trial.left()
 
     private fun shareTxtFile(name: String, text: String) {
         val dir = File(cacheDir, "paylas").apply { mkdirs() }
@@ -520,7 +527,7 @@ class MainActivity : AppCompatActivity() {
         }
         @JavascriptInterface fun isTrial(): Boolean = !lic.valid()
         @JavascriptInterface fun trialMax(): Int = TRIAL_MAX
-        @JavascriptInterface fun trialLeft(): Int = trial.left()
+        @JavascriptInterface fun trialLeft(): Int = this@MainActivity.trialLeft()
         @JavascriptInterface fun trialUsed(): Int = trial.usedCount()
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
