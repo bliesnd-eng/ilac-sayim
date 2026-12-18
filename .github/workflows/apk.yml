@@ -1,0 +1,90 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['android/**', '.github/workflows/apk.yml', '.github/scripts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANAHTAR: ${{ secrets.ANAHTAR }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Web uygulamasını ekle (main dalındaki güncel site dosyaları)
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          git archive origin/main | tar -x -C android/app/src/main/assets/www --exclude=README.md --exclude=.nojekyll --exclude=android --exclude=.github
+          ls -la android/app/src/main/assets/www
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: İmza ve lisans anahtarı
+        id: keys
+        run: |
+          if [ -z "$ANAHTAR" ]; then
+            echo "ANAHTAR gizli değeri yok: test derlemesi yapılacak, yayınlanmayacak."
+            echo "signed=0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$ANAHTAR" > "$RUNNER_TEMP/p"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/imza.jks.enc -out "$RUNNER_TEMP/imza.jks" -pass file:"$RUNNER_TEMP/p"
+          LK=$(python3 -c "import hmac,hashlib,sys;print(hmac.new(sys.argv[1].encode(),b'ilac-lisans',hashlib.sha256).hexdigest())" "$ANAHTAR")
+          echo "::add-mask::$LK"
+          {
+            echo "licenseKey=$LK"
+            echo "ksFile=$RUNNER_TEMP/imza.jks"
+            echo "ksPass=$ANAHTAR"
+          } > "$RUNNER_TEMP/gradle.properties"
+          echo "signed=1" >> "$GITHUB_OUTPUT"
+
+      - name: Derle
+        id: build
+        working-directory: android
+        run: |
+          set -o pipefail
+          ARGS="-PvCode=${{ github.run_number }}"
+          if [ -f "$RUNNER_TEMP/gradle.properties" ]; then
+            while IFS= read -r l; do ARGS="$ARGS -P$l"; done < "$RUNNER_TEMP/gradle.properties"
+          fi
+          gradle assembleRelease --no-daemon --stacktrace $ARGS 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Derleme günlüğünü kaydet
+        if: always()
+        run: |
+          python3 .github/scripts/log_release.py "${{ job.status }}" "${{ steps.build.outcome }}" "$RUNNER_TEMP/build.log"
+
+      - name: APK'yı yayınla
+        if: steps.keys.outputs.signed == '1'
+        run: |
+          V=1.${{ github.run_number }}
+          cp android/app/build/outputs/apk/release/app-release.apk "IlacSayim-$V.apk"
+          gh release create "apk-v$V" "IlacSayim-$V.apk" --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" --latest \
+            --notes "Android uygulaması. Telefona indirip kurun (bilinmeyen kaynaklara izin vermeniz gerekebilir)."
+
+      - name: Test APK (imzasız sürüm, yayınlanmaz)
+        if: steps.keys.outputs.signed != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-apk
+          path: android/app/build/outputs/apk/release/*.apk
