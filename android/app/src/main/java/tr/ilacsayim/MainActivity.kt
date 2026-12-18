@@ -55,11 +55,12 @@ class MainActivity : AppCompatActivity() {
         const val START = "https://$HOST/index.html"
         const val OWNER_WA = "905452985687"
         const val RELEASES = "https://api.github.com/repos/bliesnd-eng/ilac-sayim/releases/latest"
-        /** Deneme sürümünde (şifre yok ya da süresi dolmuş) bir paylaşımdaki en fazla karekod. */
-        const val TRIAL_MAX = 50
+        /** Deneme sürümünde (şifre yok ya da süresi dolmuş) telefon başına toplam paylaşılabilecek karekod. */
+        const val TRIAL_MAX = Trial.MAX
     }
 
     private lateinit var lic: License
+    private lateinit var trial: Trial
     private var web: WebView? = null
     private var scanner: Scanner? = null
     private var pendingLinear = false
@@ -94,6 +95,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lic = License(this)
+        trial = Trial(this, lic.deviceCode())
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val s = scanner; val w = web
@@ -140,8 +142,8 @@ class MainActivity : AppCompatActivity() {
         col.addView(t(when { !trial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
         col.addView(t(when {
             !trial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
-            first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık, ancak paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
-            else -> "Uygulama deneme sürümüne geçti: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
+            first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık, bu telefondan toplam $TRIAL_MAX karekod paylaşabilirsiniz (kalan ${trial.left()}). Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
+            else -> "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
         }, 16f))
         col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
         col.addView(t(lic.deviceCode(), 34f, true))
@@ -289,8 +291,8 @@ class MainActivity : AppCompatActivity() {
         validAtStart = lic.valid()
         if (!validAtStart) {
             if (lic.activated()) trialDialog("Kullanım süresi doldu",
-                "Uygulama deneme sürümüne geçti. Okutmaya devam edebilirsiniz, ancak paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin ya da uygulama sahibiyle iletişime geçin.", null)
-            else Toast.makeText(this, "Deneme sürümü: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir.", Toast.LENGTH_LONG).show()
+                "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+            else Toast.makeText(this, if (trial.left() > 0) "Deneme sürümü: toplam $TRIAL_MAX karekod paylaşabilirsiniz, kalan ${trial.left()}." else "Deneme hakkınız doldu. Paylaşmak için şifre gerekir.", Toast.LENGTH_LONG).show()
             return
         }
         val left = lic.daysLeft()
@@ -390,7 +392,7 @@ class MainActivity : AppCompatActivity() {
             validAtStart = false
             web?.reload()
             trialDialog("Kullanım süresi doldu",
-                "Uygulama deneme sürümüne geçti: paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenir. Sınırsız kullanım için yeni şifre girin.", null)
+                "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir.", null)
         }
     }
 
@@ -427,28 +429,48 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Deneme sürümünde uygulamadan çıkan her metin buradan geçer (paylaş, indir, kopyala).
-     * Satır satır karekod listesi en fazla TRIAL_MAX karekoda kısaltılır; yedek (.json) TRIAL_MAX kutudan fazlaysa verilmez.
+     * Telefon başına toplam TRIAL_MAX farklı karekod çıkabilir (bir kerelik hak; daha önce paylaşılanlar
+     * yeniden paylaşılabilir). Yedek (.json) deneme sürümünde verilmez.
      */
     private fun limited(name: String, text: String, out: (String) -> Unit) {
         if (lic.valid()) { out(text); return }
         if (name.lowercase(Locale.ROOT).endsWith(".json") || text.trimStart().startsWith("{")) {
             val n = try { org.json.JSONObject(text).optJSONArray("items")?.length() ?: 0 } catch (_: Exception) { -1 }
-            if (n in 0..TRIAL_MAX) { out(text); return }
-            if (n > TRIAL_MAX) {
+            if (n == 0) { out(text); return }
+            if (n > 0) {
                 trialDialog("Deneme sürümü",
-                    "Yedek dosyası bütün karekodları içerdiği için deneme sürümünde en fazla $TRIAL_MAX kutuluk sayım yedeklenebilir. Bu sayımda $n kutu var. Fazlası için iletişime geçin.", null)
+                    "Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için uygulama sahibiyle iletişime geçin.", null)
                 return
             }
         }
         val lines = text.split("\n")
-        val total = lines.count { codeLine.containsMatchIn(it) }
-        if (total <= TRIAL_MAX) { out(text); return }
-        var kept = 0
-        val cut = lines.filter { l -> if (!codeLine.containsMatchIn(l)) true else if (kept < TRIAL_MAX) { kept++; true } else false }
-        val shortText = cut.joinToString("\n")
+        var total = 0
+        val fresh = LinkedHashSet<String>()
+        val dropped = HashSet<Int>()
+        var left = trial.left()
+        lines.forEachIndexed { i, l ->
+            if (!codeLine.containsMatchIn(l)) return@forEachIndexed
+            total++
+            val k = trial.keyOf(l)
+            if (trial.isUsed(k) || k in fresh) return@forEachIndexed
+            if (left > 0) { fresh.add(k); left-- } else dropped.add(i)
+        }
+        val go: (String) -> Unit = { t ->
+            trial.mark(fresh)
+            out(t)
+            Toast.makeText(this, if (trial.left() > 0) "Deneme sürümü: kalan paylaşım hakkı ${trial.left()} karekod." else "Deneme hakkınız doldu.", Toast.LENGTH_LONG).show()
+        }
+        if (dropped.isEmpty()) { go(text); return }
+        val sendable = total - dropped.size
+        if (sendable == 0) {
+            trialDialog("Deneme hakkınız doldu",
+                "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir ve bu hak kullanıldı. Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+            return
+        }
+        val shortText = lines.filterIndexed { i, _ -> i !in dropped }.joinToString("\n")
         trialDialog("Deneme sürümü",
-            "Deneme sürümünde paylaşılan dosyaya en fazla $TRIAL_MAX karekod eklenebilir. Bu listede $total karekod var; yalnızca ilk $TRIAL_MAX karekod gönderilecek. Fazlası için uygulama sahibiyle iletişime geçin.",
-            "İlk $TRIAL_MAX karekodu gönder") { out(shortText) }
+            "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir. Bu listede $total karekod var; yalnızca $sendable tanesi gönderilecek, gerisi için hakkınız kalmadı. Fazlası için uygulama sahibiyle iletişime geçin.",
+            "$sendable karekodu gönder") { go(shortText) }
     }
 
     private fun shareTxtFile(name: String, text: String) {
@@ -498,6 +520,8 @@ class MainActivity : AppCompatActivity() {
         }
         @JavascriptInterface fun isTrial(): Boolean = !lic.valid()
         @JavascriptInterface fun trialMax(): Int = TRIAL_MAX
+        @JavascriptInterface fun trialLeft(): Int = trial.left()
+        @JavascriptInterface fun trialUsed(): Int = trial.usedCount()
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }

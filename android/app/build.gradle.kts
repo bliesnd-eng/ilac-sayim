@@ -60,4 +60,5 @@ dependencies {
     implementation("androidx.camera:camera-view:$cam")
     implementation("androidx.camera:camera-mlkit-vision:$cam")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
 }

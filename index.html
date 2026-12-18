@@ -122,7 +122,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </div></header>
 
 <main class="wrap">
-  <div id="trial" hidden><div><b>Deneme sürümü.</b> Bütün özellikler açık, ancak paylaşılan dosyaya en fazla <b>50 karekod</b> eklenir. Fazlası için iletişime geçin.</div><div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1">İletişime geç</a><button type="button" id="trialPw" style="flex:1">Şifre gir</button></div></div>
+  <div id="trial" hidden><div id="trialTx"></div><div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1">İletişime geç</a><button type="button" id="trialPw" style="flex:1">Şifre gir</button></div></div>
   <div id="view" aria-live="polite">
     <div id="idle">
       <svg viewBox="0 0 120 120" aria-hidden="true"><rect x="6" y="6" width="108" height="108" rx="8" fill="#fff"/><g fill="#111"><rect x="14" y="14" width="6" height="92"/><rect x="14" y="100" width="92" height="6"/><rect x="26" y="14" width="6" height="6"/><rect x="38" y="14" width="6" height="6"/><rect x="50" y="14" width="6" height="6"/><rect x="62" y="14" width="6" height="6"/><rect x="74" y="14" width="6" height="6"/><rect x="86" y="14" width="6" height="6"/><rect x="100" y="20" width="6" height="6"/><rect x="100" y="32" width="6" height="6"/><rect x="100" y="44" width="6" height="6"/><rect x="100" y="56" width="6" height="6"/><rect x="100" y="68" width="6" height="6"/><rect x="100" y="80" width="6" height="6"/><rect x="28" y="30" width="12" height="6"/><rect x="50" y="28" width="6" height="18"/><rect x="66" y="34" width="18" height="6"/><rect x="30" y="48" width="6" height="12"/><rect x="42" y="54" width="18" height="6"/><rect x="72" y="48" width="12" height="12"/><rect x="28" y="70" width="18" height="6"/><rect x="56" y="66" width="6" height="18"/><rect x="70" y="74" width="18" height="6"/><rect x="34" y="84" width="12" height="6"/><rect x="84" y="86" width="6" height="6"/></g></svg>
@@ -206,8 +206,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 <div id="toast"><span id="toastTxt"></span><button type="button" id="toastBtn">Geri al</button></div>
 
 <div id="lock" hidden><div class="lk">
-  <h2>Şifre girin</h2>
-  <p>Deneme sürümünde paylaşılan dosyaya en fazla 50 karekod eklenir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine gönderin, size bu telefona özel bir şifre verilecek.</p>
+  <h2 id="lkH">Şifre girin</h2>
+  <p id="lkP">Deneme sürümünde paylaşılan dosyaya en fazla 50 karekod eklenir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine gönderin, size bu telefona özel bir şifre verilecek.</p>
   <p class="lkc">Cihaz kodu<b id="lkDev"></b></p>
   <label class="f" for="lkIn">Şifre</label>
   <input id="lkIn" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="10 haneli şifre">
@@ -1084,6 +1084,7 @@ $('#nextBtn').onclick = () => {
   msg('ok', 'Okutma ' + nb.n + ' başladı', cb ? 'Okutma ' + cb.n + ' kaydedildi; listeden ayrıca ya da hepsiyle birlikte paylaşabilirsiniz.' : 'Okutmaya başlayabilirsiniz.');
 };
 function markShared() {
+  trialCommit();
   const bs = dlgB === 0 ? batches.filter(x => bItems(x.id).length) : batches.filter(x => x.id === dlgB);
   const last = batches[batches.length - 1];
   let wasOpen = false;
@@ -1096,11 +1097,21 @@ function openDone(bid) {
   let its = bid === 0 ? items.slice() : bItems(bid);
   if (!its.length) { msg('err', 'Okutma ' + b.n + ' boş', ''); return; }
   const all = its.length, trial = isTrial();
-  if (trial && its.length > TRIAL_MAX) its = its.slice(0, TRIAL_MAX);
+  trialNew = [];
+  if (trial && !AB) {
+    // Sitede: daha önce paylaşılanlar serbest, yeniler kalan hak kadar
+    const used = trialUsed(); let left = TRIAL_MAX - used.size;
+    its = its.filter(o => { if (used.has(o.k)) return true; if (left > 0) { left--; trialNew.push(o.k); return true; } return false; });
+  }
   $('#dTrial').hidden = !trial;
-  $('#dTrialTx').innerHTML = all > TRIAL_MAX
-    ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, dosyaya yalnızca ilk ' + TRIAL_MAX + ' karekod eklendi. Fazlası için iletişime geçin.'
-    : '<b>Deneme sürümü:</b> paylaşılan dosyaya en fazla ' + TRIAL_MAX + ' karekod eklenir. Fazlası için iletişime geçin.';
+  const tl = trialLeft();
+  $('#dTrialTx').innerHTML = !trial ? '' : AB
+    ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>. Fazlası için iletişime geçin.'
+    : its.length < all
+      ? (its.length ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, hakkınız kadar olan ' + its.length + ' tanesi dosyaya eklendi. Toplam deneme hakkı ' + TRIAL_MAX + ' karekod. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Paylaşmak için şifre gerekir; iletişime geçin.')
+      : '<b>Deneme sürümü:</b> toplam ' + TRIAL_MAX + ' karekod paylaşabilirsiniz. Bu paylaşımdan sonra kalan hak: <b>' + (tl - trialNew.length) + '</b>.';
+  if (!its.length) { $('#dTitle').textContent = 'Deneme hakkı doldu'; $('#dInfo').textContent = ''; $('#dPre').textContent = ''; ['#shareBtn', '#txtShareBtn', '#dlBtn', '#copyBtn'].forEach(q => { $(q).hidden = true; }); $('#dHint').textContent = ''; $('#dDone').showModal(); return; }
+  $('#copyBtn').hidden = false;
   dlgB = bid;
   fileTxt = buildText(its);
   const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
@@ -1152,8 +1163,8 @@ $('#dlBtn').onclick = async () => {
   } catch (e) { $('#dHint').textContent = 'İndirilemedi, metni kopyalayın.'; }
 };
 $('#copyBtn').onclick = async () => {
-  try { await navigator.clipboard.writeText(fileTxt); $('#dHint').textContent = 'Metin kopyalandı.'; }
-  catch (e) { const r = document.createRange(); r.selectNodeContents($('#dPre')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#dHint').textContent = 'Metin seçildi, kopyalamak için basılı tutun.'; }
+  try { await navigator.clipboard.writeText(fileTxt); trialCommit(); $('#dHint').textContent = 'Metin kopyalandı.'; }
+  catch (e) { trialCommit(); const r = document.createRange(); r.selectNodeContents($('#dPre')); getSelection().removeAllRanges(); getSelection().addRange(r); $('#dHint').textContent = 'Metin seçildi, kopyalamak için basılı tutun.'; }
 };
 $('#dClose').onclick = () => $('#dDone').close();
 
@@ -1211,7 +1222,7 @@ async function saveText(name, text, type) {
   } catch (e) { return 'Yedek kaydedilemedi.'; }
 }
 $('#bkBtn').onclick = async () => {
-  if (isTrial() && items.length > TRIAL_MAX) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde en fazla ' + TRIAL_MAX + ' kutuluk sayım yedeklenebilir. Bu telefonda ' + items.length + ' kutu var. Fazlası için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
+  if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
   const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
   const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
@@ -1264,11 +1275,25 @@ const LIC = (() => {
   return { get dev() { return L.dev; }, get exp() { return L.exp; }, unlock, valid, daysLeft };
 })();
 /* Deneme sürümü: şifre yoksa (ya da süresi dolduysa) uygulama açılır, ama paylaşılan dosyaya en fazla 50 karekod eklenir. */
-const TRIAL_MAX = 50, OWNER_WA = '905452985687';
+/* SITE_TRIAL false: tarayıcıda (APK dışında) deneme yok, şifresiz site kilitli kalır.
+   Tarayıcı verisi silinince deneme hakkı sıfırlanacağı için asıl deneme sürümü APK'dadır. */
+const SITE_TRIAL = false;
+const TRIAL_MAX = 50, OWNER_WA = '905452985687', TKEY = 'ilacSayim.trial.v1';
 const AB = window.AndroidBridge;
+let trialNew = [];
 function isTrial() {
   if (AB) { try { return typeof AB.isTrial === 'function' ? !!AB.isTrial() : false; } catch (e) { return false; } }
-  return !LIC.valid();
+  return SITE_TRIAL && !LIC.valid();
+}
+function trialUsed() { return new Set(store.get(TKEY, [])); }
+function trialLeft() {
+  if (AB) { try { return typeof AB.trialLeft === 'function' ? AB.trialLeft() : TRIAL_MAX; } catch (e) { return TRIAL_MAX; } }
+  return Math.max(0, TRIAL_MAX - trialUsed().size);
+}
+function trialCommit() {
+  if (AB || !trialNew.length) { lockUi(); return; }
+  const u = trialUsed(); trialNew.forEach(k => { if (u.size < TRIAL_MAX) u.add(k); }); trialNew = [];
+  store.set(TKEY, [...u]); lockUi();
 }
 function devCode() { if (AB) { try { if (typeof AB.deviceCode === 'function') return AB.deviceCode(); } catch (e) {} return ''; } return LIC.dev; }
 function waUrl() { const c = devCode(); return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için şifre istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); }
@@ -1282,15 +1307,20 @@ $('#lkClose').onclick = () => { lockOpen = false; lockUi(); };
 function lockUi() {
   const tr = isTrial();
   $('#trial').hidden = !tr;
+  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
   document.querySelectorAll('.waL').forEach(a => { a.href = waUrl(); });
   if (AB) return;
-  const on = lockOpen && tr;
-  if (!tr) lockOpen = false;
+  const need = !LIC.valid();
+  const on = need && (!SITE_TRIAL || lockOpen);
+  if (!need) lockOpen = false;
+  $('#lkClose').hidden = !SITE_TRIAL;
+  $('#lkH').textContent = SITE_TRIAL ? 'Şifre girin' : 'Uygulama kilitli';
+  $('#lkP').textContent = SITE_TRIAL ? 'Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine gönderin, size bu telefona özel bir şifre verilecek.' : 'Bu telefonda kullanmak için şifre gerekiyor. Aşağıdaki cihaz kodunu uygulama sahibine gönderin. Deneme sürümü için Android uygulamasını kullanın.';
   $('#lock').hidden = !on;
   document.querySelector('main').inert = on; document.querySelector('.bar').inert = on;
   if (on) { if (mode) closeScr(); $('#lkDev').textContent = LIC.dev; if (!$('#lkMsg').textContent && LIC.exp) $('#lkMsg').textContent = 'Şifrenin süresi doldu. Yeni şifre girin.'; }
   const li = $('#licInfo');
-  if (li) li.textContent = 'Cihaz kodu: ' + LIC.dev + (LIC.valid() ? ' · Şifre ' + new Date(LIC.exp - 1).toLocaleDateString('tr-TR') + ' tarihine kadar geçerli (' + LIC.daysLeft() + ' gün kaldı).' : ' · Deneme sürümü (paylaşımda en fazla ' + TRIAL_MAX + ' karekod).');
+  if (li) li.textContent = 'Cihaz kodu: ' + LIC.dev + (LIC.valid() ? ' · Şifre ' + new Date(LIC.exp - 1).toLocaleDateString('tr-TR') + ' tarihine kadar geçerli (' + LIC.daysLeft() + ' gün kaldı).' : (isTrial() ? ' · Deneme sürümü (toplam ' + TRIAL_MAX + ' karekod, kalan ' + trialLeft() + ').' : ''));
 }
 $('#lkBtn').onclick = async () => {
   const r = await LIC.unlock($('#lkIn').value);
