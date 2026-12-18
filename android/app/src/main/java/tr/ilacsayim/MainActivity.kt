@@ -227,15 +227,15 @@ class MainActivity : AppCompatActivity() {
         setContentView(insets(col, red))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
         val ease = android.view.animation.OvershootInterpolator(1.4f)
-        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(ease).start()
-        title.animate().alpha(1f).translationY(0f).setStartDelay(450).setDuration(600).start()
-        sub.animate().alpha(1f).setStartDelay(800).setDuration(500).start()
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(1000).setInterpolator(ease).start()
+        title.animate().alpha(1f).translationY(0f).setStartDelay(700).setDuration(800).start()
+        sub.animate().alpha(1f).setStartDelay(1300).setDuration(700).start()
         col.postDelayed({
             if (isFinishing) return@postDelayed
-            col.animate().alpha(0f).setDuration(250).withEndAction {
+            col.animate().alpha(0f).setDuration(400).withEndAction {
                 if (!lic.valid()) { introShown = true; showIntro() } else startApp()
             }.start()
-        }, 2000)
+        }, 3500)
     }
 
     /** Deneme sürümü bilgilendirmesi: okuyup "Anladım"a basınca uygulama açılır. */
