@@ -79,7 +79,9 @@ jobs:
         run: |
           V=1.${{ github.run_number }}
           cp android/app/build/outputs/apk/release/app-release.apk "IlacSayim-$V.apk"
-          gh release create "apk-v$V" "IlacSayim-$V.apk" --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" --latest \
+          # Sabit adlı kopya: sitedeki düğme releases/latest/download/IlacSayim.apk ile doğrudan indirir
+          cp "IlacSayim-$V.apk" IlacSayim.apk
+          gh release create "apk-v$V" "IlacSayim-$V.apk" IlacSayim.apk --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" --latest \
             --notes "Android uygulaması. Telefona indirip kurun (bilinmeyen kaynaklara izin vermeniz gerekebilir)."
 
       - name: Test APK (imzasız sürüm, yayınlanmaz)
