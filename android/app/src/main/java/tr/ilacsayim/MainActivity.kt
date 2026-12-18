@@ -138,10 +138,10 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(6), 0, dp(6)); setTextIsSelectable(true)
         }
         val first = !lic.activated()
-        val trial = !lic.valid()
-        col.addView(t(when { !trial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
+        val inTrial = !lic.valid()
+        col.addView(t(when { !inTrial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
         col.addView(t(when {
-            !trial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
+            !inTrial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
             first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık, bu telefondan toplam $TRIAL_MAX karekod paylaşabilirsiniz (kalan ${trial.left()}). Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
             else -> "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
         }, 16f))
@@ -192,7 +192,7 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(ok)
         col.addView(err)
-        col.addView(Button(this).apply { text = if (trial) "Deneme sürümüyle devam et" else "Vazgeç"; setOnClickListener { startApp() } })
+        col.addView(Button(this).apply { text = if (inTrial) "Deneme sürümüyle devam et" else "Vazgeç"; setOnClickListener { startApp() } })
         col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
         web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
         web = null; scanner = null
