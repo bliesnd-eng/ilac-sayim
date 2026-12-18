@@ -55,7 +55,7 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 #msg.ok{border-left-color:var(--ok)}#msg.dup{border-left-color:var(--warn)}#msg.err{border-left-color:var(--red)}
 #msg b{display:block}#msg small{color:var(--mut);overflow-wrap:anywhere}
 label.f{display:block;margin-top:14px;font-weight:600;font-size:14px}
-input[type=text],select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin-top:6px}
+input[type=text],input[type=search],select{-webkit-appearance:none;appearance:none;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin-top:6px}
 .hint{color:var(--mut);font-size:13px;margin:4px 0 0}
 .tabs{display:flex;gap:6px;margin:22px 0 6px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 10px;color:var(--mut)}
@@ -93,6 +93,10 @@ ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;pa
 .qty{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--redk)}
 .bad{color:var(--warn);font-weight:600}
 .empty{color:var(--mut);padding:24px 0}
+.qbox{position:relative;margin:10px 0 4px}.qbox input{padding-right:48px;margin-top:0}.qbox button{position:absolute;right:4px;top:4px;min-height:40px;width:40px;padding:0;border:0;background:none;font-size:22px;color:var(--mut)}
+.qinfo{color:var(--mut);font-size:14px;margin:2px 0 6px}.qinfo b{color:var(--ink)}
+.sdet{margin:6px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}ul.list .sdet li{display:flex;gap:2px 14px;border-bottom:0;align-items:baseline;flex-wrap:wrap;gap:2px 12px;padding:5px 0;border-top:1px dashed var(--line)}.sdet .bad{color:var(--redk)}
+ul.list li.sg{grid-template-columns:minmax(0,1fr) auto}
 main>details{margin-top:24px;border-top:1px solid var(--line);padding-top:8px}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .chk{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:44px}
@@ -148,6 +152,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
     <button type="button" role="tab" id="tExp" aria-selected="false">SKT</button>
     <button type="button" role="tab" id="tPr" aria-selected="false">Fiyat</button>
   </div>
+  <div class="qbox" id="qBox"><input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Okunanlarda ara: ilaç adı, barkod, seri, parti"><button type="button" id="qClr" aria-label="Aramayı temizle" hidden>×</button></div>
+  <p class="qinfo" id="qInfo" hidden></p>
   <div id="pList"></div>
   <div id="pSum" hidden></div>
   <div id="pPr" hidden>
@@ -519,10 +525,22 @@ function nmBtn(g) {
   if (!g) return '<div class="nm">Tanınmayan kod</div>';
   return '<button type="button" class="nmb' + (n ? '' : ' none') + '" data-g="' + esc(g) + '">' + (n ? esc(n) : 'Adı bilinmiyor · ' + esc(g) + ' (ad yaz)') + '</button>';
 }
+/* ---------- arama ---------- */
+const fold = s => String(s ?? '').toLocaleUpperCase('tr-TR').replace(/[İIĞÜŞÖÇÂÎÛ]/g, c => ({ 'İ': 'I', 'I': 'I', 'Ğ': 'G', 'Ü': 'U', 'Ş': 'S', 'Ö': 'O', 'Ç': 'C', 'Â': 'A', 'Î': 'I', 'Û': 'U' }[c]));
+function qWords() { const v = $('#q') ? $('#q').value.trim() : ''; return v ? fold(v).split(/\s+/).filter(Boolean) : []; }
+function qHit(o, ws) {
+  const h = fold([nameOf(o.gtin), o.gtin, o.sn, o.lot, o.raw && o.raw.split(GS).join(''), o.exp && expTxt(o.exp)].filter(Boolean).join(' '));
+  return ws.every(w => h.includes(w));
+}
+function bNo(id) { const b = batches.find(x => x.id === id); return b ? b.n : '?'; }
 function prTabSync() { const has = Object.values(cat).some(x => x && x[1] > 0); $('#tPr').hidden = !has; if (!has && !$('#pPr').hidden) tab('l'); }
 function render() {
   prTabSync();
-  const gs = groups();
+  const qw = qWords(), qOn = qw.length > 0;
+  const qItems = qOn ? items.filter(o => qHit(o, qw)) : items, qSet = qOn ? new Set(qItems) : null;
+  const gs = groups(qItems);
+  if (qOn) gs.sort((a, b) => (nameOf(a.gtin) || '~').localeCompare(nameOf(b.gtin) || '~', 'tr') || b.n - a.n);
+  $('#qClr').hidden = !qOn;
   $('#nKind').textContent = items.length;
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const cb = curBatch(false);
@@ -539,24 +557,43 @@ function render() {
   };
   const idx = new Map(items.map((o, i) => [o, i]));
   const bl = batches.slice().reverse().map(b => {
-    const its = bItems(b.id).reverse();
+    const its = bItems(b.id).reverse().filter(o => !qSet || qSet.has(o));
+    if (qOn && !its.length) return '';
     if (!its.length && (b.sharedAt || b.closed)) return '';
     const lim = showAll ? its : its.slice(0, 150);
-    return '<details class="bt"' + (b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">Okutma ' + b.n + '</span>' +
+    return '<details class="bt"' + (qOn || b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">Okutma ' + b.n + '</span>' +
       '<span class="bc">' + its.length + ' kutu</span>' +
       '<span class="bs ' + (b.sharedAt ? 'sh' : b.closed ? 'cl' : 'op') + '">' + (b.imp ? 'Dosyadan: ' + esc(b.imp) : b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : b.closed ? 'Bitti, paylaşılmadı' : 'Devam ediyor') + '</span></summary>' +
       '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
       (its.length ? grouped(lim).map(([g, arr]) => '<div class="grp"><div class="gh">' + nmBtn(g) + '<span class="gc">' + arr.length + ' kutu</span></div><ul class="list">' + arr.map(o => row(o, idx.get(o))).join('') + '</ul></div>').join('') : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
       (its.length > lim.length ? '<button type="button" id="more">Tümünü göster (' + its.length + ')</button>' : '') + '</details>';
   }).join('');
-  $('#pList').innerHTML = items.length || cb ? bl : '<p class="empty">Henüz okunan kutu yok.</p>';
+  const noHit = '<p class="empty">Aramaya uyan okuma yok. Adın bir kısmını, barkodu, seri ya da parti numarasını deneyin.</p>';
+  $('#pList').innerHTML = qOn ? (qItems.length ? bl : noHit) : items.length || cb ? bl : '<p class="empty">Henüz okunan kutu yok.</p>';
+  const det = e => {
+    const arr = qItems.filter(o => (o.gtin || o.raw) === e.g).sort((a, b) => (expDate(a.exp) || 0) - (expDate(b.exp) || 0) || a.t - b.t);
+    const lim = arr.slice(0, 300);
+    return '<ul class="sdet">' + lim.map(o => { const d = expDate(o.exp), past = d && d < today; return '<li>' +
+      (o.sn ? '<span>Seri ' + esc(o.sn) + '</span>' : '<span>' + esc(plainTxt(o)) + '</span>') +
+      (o.exp ? '<span' + (past ? ' class="bad"' : '') + '>SKT ' + esc(expTxt(o.exp)) + (past ? ' (geçmiş)' : '') + '</span>' : '') +
+      (o.lot ? '<span>Parti ' + esc(o.lot) + '</span>' : '') +
+      '<span>Okutma ' + esc(bNo(o.b)) + (o.t ? ' · ' + esc(hm(o.t)) : '') + '</span></li>'; }).join('') +
+      (arr.length > lim.length ? '<li>… ve ' + (arr.length - lim.length) + ' kutu daha</li>' : '') + '</ul>';
+  };
   $('#pSum').innerHTML = gs.length ? '<ul class="list">' + gs.map(e =>
-    '<li><div>' + nmBtn(e.gtin) + '<div class="meta">' +
+    '<li class="sg"><div>' + nmBtn(e.gtin) + '<div class="meta">' +
     '<span>' + esc(e.gtin || e.g) + '</span>' +
     (e.exp ? '<span>En yakın SKT ' + esc(expTxt(e.exp.v)) + '</span>' : '') +
-    (e.lots.size ? '<span>' + e.lots.size + ' parti</span>' : '') +
-    '</div></div><div class="qty">' + e.n + '</div></li>').join('') + '</ul>'
-    : '<p class="empty">Henüz okunan kutu yok.</p>';
+    (e.lots.size ? '<span>' + e.lots.size + ' parti' + (qOn ? ': ' + esc([...e.lots].join(', ')) : '') + '</span>' : '') +
+    '</div>' + (qOn ? det(e) : '') + '</div><div class="qty">' + e.n + '</div></li>').join('') + '</ul>'
+    : qOn ? noHit : '<p class="empty">Henüz okunan kutu yok.</p>';
+  const qi = $('#qInfo');
+  qi.hidden = !qOn || $('#qBox').hidden;
+  if (qOn) {
+    const nms = new Set(gs.map(e => nameOf(e.gtin)).filter(Boolean));
+    qi.innerHTML = qItems.length ? '<b>' + qItems.length + ' kutu</b> bulundu · ' + gs.length + ' farklı barkod' +
+      (gs.length > 1 && nms.size === 1 ? ' (aynı ilaç, barkodu değişmiş)' : nms.size > 1 ? ' · ' + nms.size + ' farklı ilaç' : '') : 'Sonuç yok';
+  }
   if (typeof renderExp === 'function') renderExp();
   if (typeof renderPr === 'function') renderPr();
 }
@@ -586,7 +623,13 @@ $('#pList').addEventListener('click', e => {
 });
 function tab(w) {
   [['List', 'l'], ['Sum', 's'], ['Exp', 'e'], ['Pr', 'p']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
+  const qs = w === 'l' || w === 's';
+  $('#qBox').hidden = !qs; $('#qInfo').hidden = !qs || !qWords().length;
 }
+let qT = 0;
+$('#q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(render, 120); });
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+$('#qClr').onclick = () => { $('#q').value = ''; render(); };
 $('#tList').onclick = () => tab('l');
 $('#tSum').onclick = () => tab('s');
 $('#tExp').onclick = () => tab('e');
