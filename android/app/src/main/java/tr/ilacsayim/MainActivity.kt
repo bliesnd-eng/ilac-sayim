@@ -107,8 +107,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        // Şifre yoksa da uygulama açılır: deneme sürümünde paylaşım 50 karekodla sınırlı.
-        startApp()
+        // Açılış: logo animasyonu → (deneme sürümündeyse) bilgilendirme → uygulama
+        if (savedInstanceState == null) showSplash() else startApp()
     }
 
     // ---------------- lisans ekranı ----------------
@@ -198,6 +198,101 @@ class MainActivity : AppCompatActivity() {
         web = null; scanner = null
         setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
+    }
+
+    // ---------------- açılış animasyonu ve bilgilendirme ----------------
+
+    private fun showSplash() {
+        val red = 0xFFC8102E.toInt()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setBackgroundColor(red)
+        }
+        val logo = android.widget.ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            alpha = 0f; scaleX = 0.4f; scaleY = 0.4f
+        }
+        col.addView(logo, LinearLayout.LayoutParams(dp(120), dp(120)))
+        val title = TextView(this).apply {
+            text = "Eczane İlaç Sayım"; textSize = 30f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER; alpha = 0f; translationY = dp(24).toFloat()
+            setPadding(dp(16), dp(20), dp(16), dp(6))
+        }
+        col.addView(title, LinearLayout.LayoutParams(-1, -2))
+        val sub = TextView(this).apply {
+            text = "Karekod ile hızlı ilaç sayımı"; textSize = 16f; setTextColor(0xE6FFFFFF.toInt())
+            gravity = Gravity.CENTER; alpha = 0f
+        }
+        col.addView(sub, LinearLayout.LayoutParams(-1, -2))
+        setContentView(insets(col, red))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+        val ease = android.view.animation.OvershootInterpolator(1.4f)
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(700).setInterpolator(ease).start()
+        title.animate().alpha(1f).translationY(0f).setStartDelay(450).setDuration(600).start()
+        sub.animate().alpha(1f).setStartDelay(800).setDuration(500).start()
+        col.postDelayed({
+            if (isFinishing) return@postDelayed
+            col.animate().alpha(0f).setDuration(250).withEndAction {
+                if (!lic.valid()) { introShown = true; showIntro() } else startApp()
+            }.start()
+        }, 2000)
+    }
+
+    /** Deneme sürümü bilgilendirmesi: okuyup "Anladım"a basınca uygulama açılır. */
+    private fun showIntro() {
+        val red = 0xFFC8102E.toInt()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(32), dp(24), dp(24))
+            setBackgroundColor(Color.WHITE)
+        }
+        fun t(s: String, size: Float, bold: Boolean = false, color: Int = 0xFF151515.toInt()) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val expiredLic = lic.activated()
+        val left = trialLeft()
+        col.addView(t(if (expiredLic) "Kullanım süresi doldu" else "Deneme sürümü", 28f, true, red))
+        if (expiredLic) {
+            col.addView(t("Şifrenizin süresi doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için yeni şifre gerekir.", 17f))
+        } else {
+            col.addView(t("Hoş geldiniz! Uygulamayı ücretsiz deneyebilirsiniz.", 17f))
+            val items = listOf(
+                "Kamera ile okutma ve bütün özellikler açıktır.",
+                "Deneme süresi ilk açılıştan itibaren ${Trial.DAYS} gündür.",
+                "Bu süre içinde toplam ${Trial.MAX} karekod paylaşabilirsiniz (.txt dosyası, indirme ya da kopyalama).",
+                "Daha önce paylaştığınız karekodları tekrar paylaşmak hakkınızdan düşmez.",
+                "Deneme hakkı bir kerelik: uygulamayı silip yeniden kurmak hakkı yenilemez.",
+                "Deneme sürümünde yedek dosyası alınamaz."
+            )
+            items.forEach { col.addView(t("•  $it", 16f)) }
+            val box = t(if (trial.expired()) "Deneme süreniz doldu. Paylaşmak için şifre gerekir."
+                else "Kalan hakkınız: $left karekod · ${trial.daysLeft()} gün", 17f, true, red).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFDECEE.toInt()); cornerRadius = dp(10).toFloat() }
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+            col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(6) })
+        }
+        col.addView(t("Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel şifre verilecek.", 15f, false, 0xFF5D5D5D.toInt()))
+        col.addView(t("Cihaz kodu: ${lic.deviceCode()}", 18f, true).apply { setTextIsSelectable(true) })
+        val ok = Button(this).apply {
+            text = "Anladım"; textSize = 18f
+            setBackgroundColor(red); setTextColor(Color.WHITE)
+            setOnClickListener { startApp() }
+        }
+        col.addView(ok, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(16) })
+        col.addView(Button(this).apply {
+            text = "WhatsApp ile iletişime geç"
+            setBackgroundColor(0xFF25D366.toInt()); setTextColor(Color.WHITE)
+            setOnClickListener { contactOwner() }
+        }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+        col.addView(Button(this).apply { text = "Şifrem var"; setOnClickListener { showLock(true) } },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) })
+        col.alpha = 0f
+        setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
+        col.animate().alpha(1f).setDuration(300).start()
     }
 
     // ---------------- uygulama ----------------
@@ -290,6 +385,7 @@ class MainActivity : AppCompatActivity() {
 
         validAtStart = lic.valid()
         if (!validAtStart) {
+            if (introShown) return
             if (lic.activated()) trialDialog("Kullanım süresi doldu",
                 "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
             else Toast.makeText(this, when {
@@ -410,6 +506,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var validAtStart = false
+    private var introShown = false
 
     private fun contactOwner() {
         val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
