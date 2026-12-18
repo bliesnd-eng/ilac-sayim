@@ -549,10 +549,13 @@ class MainActivity : AppCompatActivity() {
         val fresh = LinkedHashSet<String>()
         val dropped = HashSet<Int>()
         var left = trialLeft()
+        // Süre dolduysa (deneme ya da şifre) daha önce paylaşılanlar dahil hiçbir karekod çıkmaz
+        val closed = lic.activated() || trial.expired()
         lines.forEachIndexed { i, l ->
             if (!codeLine.containsMatchIn(l)) return@forEachIndexed
             total++
             val k = trial.keyOf(l)
+            if (closed) { dropped.add(i); return@forEachIndexed }
             if (trial.isUsed(k) || k in fresh) return@forEachIndexed
             if (left > 0) { fresh.add(k); left-- } else dropped.add(i)
         }
