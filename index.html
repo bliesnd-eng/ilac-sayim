@@ -1106,7 +1106,7 @@ function openDone(bid) {
   $('#dTrial').hidden = !trial;
   const tl = trialLeft();
   $('#dTrialTx').innerHTML = !trial ? '' : AB
-    ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>. Fazlası için iletişime geçin.'
+    ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.'
     : its.length < all
       ? (its.length ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, hakkınız kadar olan ' + its.length + ' tanesi dosyaya eklendi. Toplam deneme hakkı ' + TRIAL_MAX + ' karekod. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Paylaşmak için şifre gerekir; iletişime geçin.')
       : '<b>Deneme sürümü:</b> toplam ' + TRIAL_MAX + ' karekod paylaşabilirsiniz. Bu paylaşımdan sonra kalan hak: <b>' + (tl - trialNew.length) + '</b>.';
@@ -1278,7 +1278,7 @@ const LIC = (() => {
 /* SITE_TRIAL false: tarayıcıda (APK dışında) deneme yok, şifresiz site kilitli kalır.
    Tarayıcı verisi silinince deneme hakkı sıfırlanacağı için asıl deneme sürümü APK'dadır. */
 const SITE_TRIAL = false;
-const TRIAL_MAX = 50, OWNER_WA = '905452985687', TKEY = 'ilacSayim.trial.v1';
+const TRIAL_MAX = 100, OWNER_WA = '905452985687', TKEY = 'ilacSayim.trial.v1';
 const AB = window.AndroidBridge;
 let trialNew = [];
 function isTrial() {
@@ -1290,6 +1290,7 @@ function trialLeft() {
   if (AB) { try { return typeof AB.trialLeft === 'function' ? AB.trialLeft() : TRIAL_MAX; } catch (e) { return TRIAL_MAX; } }
   return Math.max(0, TRIAL_MAX - trialUsed().size);
 }
+function trialDays() { if (AB) { try { return typeof AB.trialDays === 'function' ? AB.trialDays() : -1; } catch (e) {} } return -1; }
 function trialCommit() {
   if (AB || !trialNew.length) { lockUi(); return; }
   const u = trialUsed(); trialNew.forEach(k => { if (u.size < TRIAL_MAX) u.add(k); }); trialNew = [];
@@ -1307,7 +1308,7 @@ $('#lkClose').onclick = () => { lockOpen = false; lockUi(); };
 function lockUi() {
   const tr = isTrial();
   $('#trial').hidden = !tr;
-  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
+  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
   document.querySelectorAll('.waL').forEach(a => { a.href = waUrl(); });
   if (AB) return;
   const need = !LIC.valid();

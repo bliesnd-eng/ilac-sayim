@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(t(when { !inTrial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
         col.addView(t(when {
             !inTrial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
-            first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık, bu telefondan toplam $TRIAL_MAX karekod paylaşabilirsiniz (kalan ${trial.left()}). Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
+            first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık. " + (if (trial.expired()) "${Trial.DAYS} günlük deneme süresi doldu." else "${Trial.DAYS} gün içinde bu telefondan toplam $TRIAL_MAX karekod paylaşabilirsiniz (kalan ${trial.left()} karekod, ${trial.daysLeft()} gün).") + " Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
             else -> "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
         }, 16f))
         col.addView(t("Cihaz kodu", 14f, false, 0xFF5D5D5D.toInt()))
@@ -292,7 +292,11 @@ class MainActivity : AppCompatActivity() {
         if (!validAtStart) {
             if (lic.activated()) trialDialog("Kullanım süresi doldu",
                 "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
-            else Toast.makeText(this, if (trial.left() > 0) "Deneme sürümü: toplam $TRIAL_MAX karekod paylaşabilirsiniz, kalan ${trial.left()}." else "Deneme hakkınız doldu. Paylaşmak için şifre gerekir.", Toast.LENGTH_LONG).show()
+            else Toast.makeText(this, when {
+                trial.expired() -> "Deneme süresi doldu. Paylaşmak için şifre gerekir."
+                trial.left() > 0 -> "Deneme sürümü: kalan ${trial.left()} karekod, ${trial.daysLeft()} gün."
+                else -> "Deneme hakkınız doldu. Paylaşmak için şifre gerekir."
+            }, Toast.LENGTH_LONG).show()
             return
         }
         val left = lic.daysLeft()
@@ -429,7 +433,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Deneme sürümünde uygulamadan çıkan her metin buradan geçer (paylaş, indir, kopyala).
-     * Telefon başına toplam TRIAL_MAX farklı karekod çıkabilir (bir kerelik hak; daha önce paylaşılanlar
+     * Telefon başına toplam TRIAL_MAX farklı karekod, ilk açılıştan sonraki Trial.DAYS gün içinde çıkabilir (bir kerelik hak; daha önce paylaşılanlar
      * yeniden paylaşılabilir). Yedek (.json) deneme sürümünde verilmez.
      */
     private fun limited(name: String, text: String, out: (String) -> Unit) {
@@ -458,12 +462,17 @@ class MainActivity : AppCompatActivity() {
         val go: (String) -> Unit = { t ->
             trial.mark(fresh)
             out(t)
-            Toast.makeText(this, if (trialLeft() > 0) "Deneme sürümü: kalan paylaşım hakkı ${trial.left()} karekod." else "Deneme hakkınız doldu.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, if (trialLeft() > 0) "Deneme sürümü: kalan ${trial.left()} karekod, ${trial.daysLeft()} gün." else "Deneme hakkınız doldu.", Toast.LENGTH_LONG).show()
         }
         if (dropped.isEmpty()) { go(text); return }
         val sendable = total - dropped.size
         if (sendable == 0 && lic.activated()) {
             trialDialog("Kullanım süresi doldu", "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+            return
+        }
+        if (sendable == 0 && trial.expired()) {
+            trialDialog("Deneme süresi doldu",
+                "Deneme sürümü ilk açılıştan sonra ${Trial.DAYS} gün geçerlidir ve bu süre doldu. Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
             return
         }
         if (sendable == 0) {
@@ -529,6 +538,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun trialMax(): Int = TRIAL_MAX
         @JavascriptInterface fun trialLeft(): Int = this@MainActivity.trialLeft()
         @JavascriptInterface fun trialUsed(): Int = trial.usedCount()
+        @JavascriptInterface fun trialDays(): Int = if (lic.activated()) 0 else trial.daysLeft()
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }
