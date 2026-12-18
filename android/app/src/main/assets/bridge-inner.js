@@ -49,16 +49,18 @@ try {
     const closeSet = () => {
       if (ov.style.display === 'none') return false;
       ov.style.display = 'none'; document.body.style.overflow = '';
-      ph.replaceWith(det); det.open = false; if (sm) sm.style.display = '';
+      ph.replaceWith(det); det.open = false; det.style.display = 'none';
       return true;
     };
     b.onclick = () => {
       det.replaceWith(ph); ov.querySelector('#setBody').appendChild(det);
-      det.open = true; if (sm) sm.style.display = 'none';
+      det.open = true; det.style.display = ''; if (sm) sm.style.display = 'none';
       ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
     };
     ov.querySelector('#setClose').onclick = closeSet;
     window.__nBack = closeSet;
+    // Ayarlar yalnızca üstteki düğmeden açılır; sayfanın altındaki ikinci Ayarlar yeri gizlenir
+    det.style.display = 'none';
     row.appendChild(b);
     hw.insertBefore(row, hw.firstChild);
   }
