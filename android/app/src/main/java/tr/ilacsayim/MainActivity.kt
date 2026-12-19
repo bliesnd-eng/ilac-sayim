@@ -53,7 +53,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val HOST = "appassets.androidplatform.net"
         const val START = "https://$HOST/index.html"
-        const val OWNER_WA = "905452985687"
+        const val OWNER_WA = "bliestz"
         const val RELEASES = "https://api.github.com/repos/bliesnd-eng/ilac-sayim/releases/latest"
         /** Deneme sürümünde (şifre yok ya da süresi dolmuş) telefon başına toplam paylaşılabilecek karekod. */
         const val TRIAL_MAX = Trial.MAX
@@ -543,7 +543,7 @@ class MainActivity : AppCompatActivity() {
         val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
         val u = Uri.parse("https://wa.me/$OWNER_WA?text=" + Uri.encode(msg))
         try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {
-            Toast.makeText(this, "WhatsApp açılamadı. Cihaz kodunu 0545 298 56 87 numarasına iletin.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "WhatsApp açılamadı. WhatsApp'ta @bliestz kullanıcısına cihaz kodunuzu iletin.", Toast.LENGTH_LONG).show()
         }
     }
 
