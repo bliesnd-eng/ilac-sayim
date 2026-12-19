@@ -96,6 +96,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         lic = License(this)
         trial = Trial(this, lic.deviceCode())
+        handleLink(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val s = scanner; val w = web
@@ -126,6 +127,29 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Şifre linki (https://ilacsayimi.github.io/ac.html#A... ya da ilacsayim://ac#A...) ile açılış. true: kilit açıldı. */
+    private fun handleLink(i: Intent?): Boolean {
+        val d = i?.data ?: return false
+        val text = d.toString()
+        i.data = null
+        if (License.parse(text) == null) return false
+        return when (lic.tryUnlock(text)) {
+            0 -> { unlockedToast(); true }
+            2 -> { Toast.makeText(this, "Bu şifrenin süresi geçmiş. Yeni şifre isteyin.", Toast.LENGTH_LONG).show(); false }
+            else -> { Toast.makeText(this, "Bu şifre bu telefona ait değil. Cihaz kodunu kontrol edin.", Toast.LENGTH_LONG).show(); false }
+        }
+    }
+
+    private fun unlockedToast() {
+        val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000))
+        Toast.makeText(this, "Uygulama açıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (handleLink(intent)) recreate()
+    }
 
     private fun showLock(early: Boolean) {
         val col = LinearLayout(this).apply {
@@ -162,7 +186,9 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(share)
         val input = EditText(this).apply {
-            hint = "10 haneli şifre"; inputType = InputType.TYPE_CLASS_NUMBER; textSize = 26f
+            hint = "Şifreyi ya da linki yapıştırın"; textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2; maxLines = 4
             gravity = Gravity.CENTER
             setTextColor(0xFF151515.toInt()); setHintTextColor(0xFF8A8A8A.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -170,22 +196,27 @@ class MainActivity : AppCompatActivity() {
                 setStroke(dp(2), 0xFFC8102E.toInt())
             }
             setPadding(dp(12), dp(14), dp(12), dp(14))
-            letterSpacing = 0.1f
         }
         col.addView(t("Şifre", 14f, false, 0xFF5D5D5D.toInt()))
-        col.addView(input, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+        col.addView(t("Şifre size link olarak gelir: linke dokunmanız yeterli. Açılmazsa linki kopyalayıp buraya yapıştırın.", 14f, false, 0xFF5D5D5D.toInt()))
+        col.addView(input, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        col.addView(Button(this).apply {
+            text = "Panodan yapıştır"
+            setOnClickListener {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = cm.primaryClip
+                if (clip != null && clip.itemCount > 0) input.setText(clip.getItemAt(0).coerceToText(this@MainActivity))
+            }
+        })
         val err = t("", 15f, false, 0xFFC8102E.toInt())
         val ok = Button(this).apply {
             text = "Aç"
             setBackgroundColor(0xFFC8102E.toInt()); setTextColor(Color.WHITE)
             setOnClickListener {
                 when (lic.tryUnlock(input.text.toString())) {
-                    0 -> {
-                        val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000))
-                        Toast.makeText(this@MainActivity, "Uygulama açıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
-                        startApp()
-                    }
+                    0 -> { unlockedToast(); startApp() }
                     2 -> err.text = "Bu şifrenin süresi geçmiş. Yeni şifre isteyin."
+                    3 -> err.text = "10 haneli eski şifreler artık geçmiyor. Uygulama sahibinden yeni şifre (link) isteyin."
                     else -> err.text = "Şifre yanlış. Cihaz kodunu kontrol edin."
                 }
             }

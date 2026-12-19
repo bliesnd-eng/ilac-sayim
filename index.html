@@ -280,7 +280,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <p id="lkP">Deneme sürümünde paylaşılan dosyaya en fazla 50 karekod eklenir. Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine gönderin, size bu telefona özel bir şifre verilecek.</p>
   <p class="lkc">Cihaz kodu<b id="lkDev"></b></p>
   <label class="f" for="lkIn">Şifre</label>
-  <input id="lkIn" type="text" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="10 haneli şifre">
+  <input id="lkIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Şifreyi ya da linki yapıştırın">
+  <p class="hint">Şifre size link olarak gelir: bu telefonda linke dokunmanız yeterli. Açılmazsa linki kopyalayıp buraya yapıştırın.</p>
   <p id="lkMsg" class="hint"></p>
   <button class="pri" id="lkBtn" type="button">Şifreyi gir</button>
   <div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none">WhatsApp ile cihaz kodunu gönder</a></div>
@@ -1351,7 +1352,10 @@ $('#rsIn').onchange = async e => {
 
 /* ---------- lisans (APK'daki düzenin aynısı; APK içinde APK'nın kilidi geçerli) ---------- */
 const LIC = (() => {
-  /* Sitedeki şifre kilidi (zorlaştırılmış):
+  /* Sitedeki şifre kilidi:
+     - Şifre imzalıdır: "W" + YYAA + 86 karakter ECDSA P-256 imzası (base64url). İmzalanan metin "ilac-sayim|W|CIHAZKODU|YYAA".
+       Sayfada yalnızca açık anahtar (PUB) var; şifreyi yalnızca gizli anahtarı bilen uygulama sahibi üretebilir.
+       (W dizisi yalnızca bu tarayıcıdaki kaydın bozulmadığını denetler, şifre üretmeye yaramaz.)
      - Cihaz kodu bu tarayıcının özelliklerine (ekran, işlemci, saat dilimi) ve rastgele bir tohuma bağlıdır;
        kayıt başka telefona kopyalanırsa kod değişir, eski şifre çalışmaz.
      - Kayıt imzalıdır: elle değiştirilirse (ör. bitiş tarihi) geçersiz sayılır ve yeni cihaz kodu üretilir.
@@ -1369,9 +1373,17 @@ const LIC = (() => {
   const sign = async S => { S.sig = hex(await hm('lic|' + body(S))).slice(0, 32); store.set(K, S); };
   const endOf = yymm => new Date(2000 + +yymm.slice(0, 2), +yymm.slice(2, 4), 1).getTime();
   let S = null, exp = 0, okReady = false;
-  async function chk(dev, yymm) {
-    const h = await hm(dev + '|' + yymm);
-    return String((((h[0] & 0x7f) * 2 ** 24) + (h[1] << 16) + (h[2] << 8) + h[3]) % 1000000).padStart(6, '0');
+  const PUB = 'BN6dxcVAh4I9jv6ubduoz12fgOrsAAyyuiAOfoYZMXgsJNsZ1LoOXMYnWhIH2IMypK8KDHJiicGLI7j84UdLmaA=';
+  let pk = null;
+  const pub = () => pk || (pk = crypto.subtle.importKey('raw', Uint8Array.from(atob(PUB), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
+  // Metnin (link ya da kod) içindeki imzalı şifre: { y: 'YYAA', s: imza, t: kod } ya da null
+  const parse = t => {
+    const m = /W(\d{4})([A-Za-z0-9_-]{86})/.exec(String(t).replace(/\s/g, ''));
+    if (!m) return null;
+    try { const s = Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/') + '=='), c => c.charCodeAt(0)); return s.length === 64 ? { y: m[1], s, t: m[0] } : null; } catch (e) { return null; }
+  };
+  async function chk(dev, c) {
+    return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await pub(), c.s, enc('ilac-sayim|W|' + dev + '|' + c.y));
   }
   async function fresh(f) {
     const r = new Uint8Array(16); crypto.getRandomValues(r);
@@ -1394,8 +1406,8 @@ const LIC = (() => {
         await sign(S);
       } else { S = await fresh(f); await sign(S); }
       if (S.pw) {
-        const y = S.pw.slice(0, 4);
-        if (S.pw.slice(4) === await chk(S.dev, y)) exp = endOf(y); else { S.pw = ''; await sign(S); }
+        const c = parse(S.pw);
+        if (c && await chk(S.dev, c)) exp = endOf(c.y); else { S.pw = ''; await sign(S); }
       }
     } catch (e) { S = S || { dev: '', last: 0 }; }
     okReady = true;
@@ -1405,12 +1417,12 @@ const LIC = (() => {
     await ready;
     if (!S || !S.dev) return 3;
     if ((S.u || 0) > Date.now()) return 4;
-    const d = String(input).replace(/\D/g, '');
     const fail = async () => { S.f = (S.f || 0) + 1; if (S.f >= 5) S.u = Date.now() + Math.min(36e5, 3e4 * 2 ** (S.f - 5)); await sign(S); return 1; };
-    if (d.length !== 10) return fail();
-    const yymm = d.slice(0, 4), m = +yymm.slice(2);
+    const c = parse(input);
+    if (!c) return /^\D*(\d\D*){10}$/.test(String(input)) && !/[a-z]/i.test(String(input)) ? 5 : fail();
+    const yymm = c.y, m = +yymm.slice(2), d = c.t;
     if (m < 1 || m > 12) return fail();
-    let ok = false; try { ok = d.slice(4) === await chk(S.dev, yymm); } catch (e) { return 3; }
+    let ok = false; try { ok = await chk(S.dev, c); } catch (e) { return 3; }
     if (!ok) return fail();
     const e = endOf(yymm);
     if (e <= now()) { S.f = 0; S.u = 0; await sign(S); return 2; }
@@ -1497,11 +1509,21 @@ function lockUi() {
 $('#lkBtn').onclick = async () => {
   const r = await LIC.unlock($('#lkIn').value);
   if (r === 0) { $('#lkIn').value = ''; $('#lkMsg').textContent = ''; lockOpen = false; lockUi(); toast('Kilit açıldı. ' + LIC.daysLeft() + ' gün geçerli.'); return; }
-  $('#lkMsg').textContent = r === 4 ? 'Çok fazla yanlış deneme. ' + Math.ceil(LIC.wait / 1000) + ' saniye sonra yeniden deneyin.' : r === 2 ? 'Bu şifrenin süresi dolmuş.' : r === 3 ? 'Bu tarayıcı şifreyi doğrulayamıyor. Sayfayı https ile açın.' : 'Şifre yanlış. Cihaz kodunu kontrol edip yeniden deneyin.';
+  $('#lkMsg').textContent = r === 4 ? 'Çok fazla yanlış deneme. ' + Math.ceil(LIC.wait / 1000) + ' saniye sonra yeniden deneyin.' : r === 2 ? 'Bu şifrenin süresi dolmuş.' : r === 3 ? 'Bu tarayıcı şifreyi doğrulayamıyor. Sayfayı https ile açın.' : r === 5 ? '10 haneli eski şifreler artık geçmiyor. Uygulama sahibinden yeni şifre (link) isteyin.' : 'Şifre yanlış. Cihaz kodunu kontrol edip yeniden deneyin.';
 };
 $('#lkIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#lkBtn').click(); });
 lockUi();
-LIC.ready.then(trialVerify).then(() => { lockUi(); showIntro(); });
+LIC.ready.then(trialVerify).then(linkUnlock).then(() => { lockUi(); showIntro(); });
+// Şifre linkiyle açılış: ilacsayimi.github.io/#sifre=W... (ac.html buraya yönlendirir)
+async function linkUnlock() {
+  const h = location.hash;
+  if (AB || !/^#sifre=/.test(h)) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const r = await LIC.unlock(decodeURIComponent(h.slice(7)));
+  if (r === 0) { toast('Kilit açıldı. ' + LIC.daysLeft() + ' gün geçerli.'); return; }
+  lockOpen = true;
+  $('#lkMsg').textContent = r === 2 ? 'Bu şifrenin süresi dolmuş.' : r === 4 ? 'Çok fazla yanlış deneme. Biraz sonra yeniden deneyin.' : 'Bu şifre bu tarayıcıya ait değil. Cihaz kodunu kontrol edin; şifreyi isterken bu tarayıcıdaki cihaz kodunu gönderin.';
+}
 // Şifresiz açılışta (açılış animasyonunun arkasında) bilgilendirme ekranı; "Anladım" ile şifre ekranına geçilir
 function showIntro() {
   if (AB || LIC.valid()) return;

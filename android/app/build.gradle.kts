@@ -3,7 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val licenseKey: String = (findProperty("licenseKey") as String?) ?: "0000000000000000000000000000000000000000000000000000000000000000"
 val ksFile: String? = findProperty("ksFile") as String?
 val ksPass: String? = findProperty("ksPass") as String?
 val vCode: Int = ((findProperty("vCode") as String?) ?: "1").toInt()
@@ -18,8 +17,6 @@ android {
         targetSdk = 35
         versionCode = vCode
         versionName = "1.$vCode"
-        // Anahtar parçalanmış biçimde saklanır
-        buildConfigField("String", "LK", "\"" + licenseKey.reversed() + "\"")
     }
 
     signingConfigs {
