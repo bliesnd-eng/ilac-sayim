@@ -39,7 +39,7 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: İmza ve lisans anahtarı
+      - name: İmza anahtarı
         id: keys
         run: |
           if [ -z "$ANAHTAR" ]; then
@@ -49,10 +49,8 @@ jobs:
           fi
           printf '%s' "$ANAHTAR" > "$RUNNER_TEMP/p"
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android/imza.jks.enc -out "$RUNNER_TEMP/imza.jks" -pass file:"$RUNNER_TEMP/p"
-          LK=$(python3 -c "import hmac,hashlib,sys;print(hmac.new(sys.argv[1].encode(),b'ilac-lisans',hashlib.sha256).hexdigest())" "$ANAHTAR")
-          echo "::add-mask::$LK"
+          # Şifreler imzalı: uygulamada yalnızca açık anahtar var (License.kt), gizli anahtar APK'ya girmez.
           {
-            echo "licenseKey=$LK"
             echo "ksFile=$RUNNER_TEMP/imza.jks"
             echo "ksPass=$ANAHTAR"
           } > "$RUNNER_TEMP/gradle.properties"
@@ -81,7 +79,9 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "IlacSayim-$V.apk"
           # Sabit adlı kopya: sitedeki düğme releases/latest/download/IlacSayim.apk ile doğrudan indirir
           cp "IlacSayim-$V.apk" IlacSayim.apk
-          gh release create "apk-v$V" "IlacSayim-$V.apk" IlacSayim.apk --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" --latest \
+          # Yalnızca main'den çıkan sürüm "en son" olur (kullanıcılara güncelleme olarak gider); dallar ön sürüm (test).
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then KIND=--latest; else KIND=--prerelease; fi
+          gh release create "apk-v$V" "IlacSayim-$V.apk" IlacSayim.apk --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" $KIND \
             --notes "Android uygulaması. Telefona indirip kurun (bilinmeyen kaynaklara izin vermeniz gerekebilir)."
 
       - name: Test APK (imzasız sürüm, yayınlanmaz)

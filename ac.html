@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>İlaç Sayım şifresi</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#5d5d5d,#a9a9a9);--soft:light-dark(#f3f3f1,#1d1d1d);--red:#c8102e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+header{background:var(--red);color:#fff;padding:22px 18px}
+h1{margin:0;font-size:26px;line-height:1.15}
+main{max-width:520px;margin:0 auto;padding:20px 18px 40px}
+p{margin:0 0 14px}
+.mut{color:var(--mut);font-size:15px}
+a.b,button{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin:0 0 12px;border-radius:12px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;border:2px solid var(--red)}
+a.b{background:var(--red);color:#fff}
+button{background:none;color:var(--red)}
+code{display:block;word-break:break-all;background:var(--soft);border-radius:10px;padding:10px 12px;font-size:13px;margin:0 0 12px}
+</style>
+</head>
+<body>
+<header><h1>İlaç Sayım şifresi</h1></header>
+<main id="m"><p>Şifre okunuyor…</p></main>
+<script>
+addEventListener('hashchange', () => location.reload());
+(() => {
+  const m = document.getElementById('m');
+  const raw = decodeURIComponent(location.hash.slice(1)).replace(/\s/g, '');
+  const c = /([AW])(\d{4})([A-Za-z0-9_-]{86})/.exec(raw);
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  m.textContent = '';
+  if (!c) { m.append(el('p', '', 'Bu linkte geçerli bir şifre yok. Linkin tamamını kopyaladığınızdan emin olun ya da uygulama sahibinden yeni link isteyin.')); return; }
+  const code = c[0];
+  if (c[1] === 'W') { location.replace('./#sifre=' + code); return; }
+  // Android uygulaması şifresi
+  const android = /android/i.test(navigator.userAgent);
+  const fin = new Date(2000 + +c[2].slice(0, 2), +c[2].slice(2, 4), 0).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  m.append(el('p', '', 'Bu şifre İlaç Sayım Android uygulaması içindir ve ' + fin + ' sonuna kadar geçerlidir.'));
+  if (android) {
+    const a = el('a', 'b', 'Uygulamada aç');
+    a.href = 'intent://ac/' + code + '#Intent;scheme=ilacsayim;package=tr.ilacsayim;end';
+    m.append(a);
+  } else {
+    m.append(el('p', 'mut', 'Bu linki şifrenin verildiği Android telefonda açın.'));
+  }
+  m.append(el('p', 'mut', 'Uygulama açılmazsa şifreyi kopyalayın, uygulamanın şifre ekranında "Panodan yapıştır"a basın.'));
+  m.append(el('code', '', code));
+  const b = el('button', '', 'Şifreyi kopyala');
+  b.type = 'button';
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(code); b.textContent = 'Kopyalandı'; }
+    catch (e) { const r = document.createRange(); r.selectNodeContents(m.querySelector('code')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Seçildi, uzun basıp kopyalayın'; }
+  });
+  m.append(b);
+  if (android) {
+    const d = el('a', '', 'Uygulama telefonda yüklü değilse buradan indirin');
+    d.href = 'https://github.com/bliesnd-eng/ilac-sayim/releases/latest/download/IlacSayim.apk';
+    const p = el('p', 'mut'); p.append(d); m.append(p);
+  }
+})();
+</script>
+</body>
+</html>
