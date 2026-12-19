@@ -223,6 +223,7 @@ class Scanner(
     @Volatile private var zx: BarcodeReader? = null
     private var zxBmp: Bitmap? = null
     private var zxBuf: ByteArray? = null
+    private var invN = 0
     /** Son okunan ters renkli kodlar: her kare kodların hepsini bulamadığı için kısa süre birlikte tutulur. */
     private val invHist = java.util.concurrent.ConcurrentHashMap<String, Pair<Found, Long>>()
 
@@ -257,15 +258,27 @@ class Scanner(
         }
         val zb = if (reader != null && bmp != null) zxBuf else null
         val rb = bmp?.rowBytes ?: 0
+        // Her iki karede bir beyaz baskı 2x2 inceltilir: parlayıp birbirine yapışan noktalar (hücreler) ayrılır
+        val thin = (++invN and 1) == 1
+        val cur = IntArray(w); val prev = IntArray(w)
         for (y in 0 until h) {
             buf.position(y * rs)
             val n = minOf(rs, buf.remaining())
             buf.get(row, 0, n)
+            for (x in 0 until w) cur[x] = row[x * ps].toInt() and 0xff
+            if (thin) {
+                for (x in 0 until w) {
+                    val x1 = if (x + 1 < w) x + 1 else x
+                    var m = minOf(cur[x], cur[x1])
+                    if (y > 0) m = minOf(m, prev[x], prev[x1])
+                    prev[x] = cur[x]; cur[x] = m
+                }
+            }
             val o = y * w
-            for (x in 0 until w) nv[o + x] = LUT[row[x * ps].toInt() and 0xff]
+            for (x in 0 until w) nv[o + x] = LUT[cur[x]]
             if (zb != null) {
                 val zo = y * rb
-                for (x in 0 until w) zb[zo + x] = (255 - (row[x * ps].toInt() and 0xff)).toByte()
+                for (x in 0 until w) zb[zo + x] = (255 - cur[x]).toByte()
             }
         }
         if (zb != null) bmp!!.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(zb))
