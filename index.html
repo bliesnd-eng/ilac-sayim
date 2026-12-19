@@ -156,6 +156,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #intro a.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;font-weight:700;text-decoration:none;color:#fff}
 #intro a.apk{background:#1a73e8;color:#fff;min-height:72px;gap:14px;font-size:19px;box-shadow:0 6px 18px rgba(26,115,232,.45);border:2px solid #fff;animation:apkP 1.8s ease-in-out 4s infinite}#intro a.apk span{display:grid;text-align:left;line-height:1.2}#intro a.apk small{font-size:13px;font-weight:600;opacity:.9;color:#fff;text-align:left}@keyframes apkP{50%{transform:scale(1.03)}}
 #intro .ok{min-height:56px;font-size:18px}#intro small{color:var(--mut);text-align:center}
+#whoAsk{position:fixed;inset:0;z-index:98;background:var(--bg);display:grid;place-items:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}#whoAsk[hidden]{display:none}#whoAsk .lk{max-width:420px;width:100%;display:grid;gap:12px}#whoAsk h2{font-size:28px;margin:0;color:var(--redk)}#whoAsk p{margin:0;color:var(--mut)}#whoAsk input{font-size:20px;min-height:56px}#whoAsk .ok{min-height:56px;font-size:18px}#whoAsk .ok:disabled{opacity:.5}
 @keyframes spLogo{to{opacity:1;transform:none}}@keyframes spUp{to{opacity:1;transform:none}}@keyframes spIn{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#view{transition:none}}
 </style>
@@ -266,6 +267,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <button class="pri ok" id="inOk" type="button">Anladım</button>
   <button type="button" id="inPw" style="min-height:52px">Şifrem var</button>
   <small>Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.</small>
+</div></div>
+<div id="whoAsk" hidden><div class="lk">
+  <h2>Sayımı yapan kim?</h2>
+  <p>Adınızı yazın. Paylaşılan dosyaların adına eklenir (okutma-1_Ahmet_….txt), böylece birkaç kişinin dosyaları karışmaz.</p>
+  <label class="f" for="whoIn">Sayımı yapan kişi</label>
+  <input id="whoIn" type="text" autocomplete="off" maxlength="30" placeholder="Örneğin Ahmet" enterkeyhint="done">
+  <button class="pri ok" id="whoOk" type="button">Sayıma başla</button>
 </div></div>
 <div id="lock" hidden><div class="lk">
   <h2 id="lkH">Şifre girin</h2>
@@ -1515,6 +1523,20 @@ function showIntro() {
 try { new MutationObserver(() => { if (!AB && lockOpen && !LIC.valid() && ($('#lock').hidden || !document.querySelector('main').inert)) lockUi(); }).observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['hidden', 'inert', 'style'] }); } catch (e) {}
 $('#inOk').onclick = () => { $('#intro').hidden = true; };
 $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
+// Her açılışta (animasyon ve bilgilendirmenin arkasında) sayımı yapan kişinin adı sorulur; son yazılan ad hazır gelir
+(function () {
+  const w = $('#whoAsk'), i = $('#whoIn'), b = $('#whoOk');
+  const upd = () => { b.disabled = !i.value.trim(); };
+  i.value = set.who || ''; upd(); w.hidden = false;
+  i.addEventListener('input', upd);
+  i.addEventListener('keydown', e => { if (e.key === 'Enter' && !b.disabled) b.click(); });
+  b.onclick = () => {
+    const v = i.value.trim(); if (!v) { i.focus(); return; }
+    set.who = v; saveSet(); $('#who').value = v; w.hidden = true;
+  };
+  // Ad boşsa, önündeki ekranlar kapanınca kutuya odaklan
+  if (!i.value) { const t = setInterval(() => { if (w.hidden) return clearInterval(t); if (!document.getElementById('splash') && $('#intro').hidden && $('#lock').hidden) { clearInterval(t); i.focus(); } }, 300); }
+})();
 setInterval(lockUi, 60000);
 if (!window.AndroidBridge && LIC.valid() && LIC.daysLeft() <= 30) setTimeout(() => toast('Şifrenin süresi ' + LIC.daysLeft() + ' gün sonra doluyor.'), 1500);
 
