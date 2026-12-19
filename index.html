@@ -1614,9 +1614,13 @@ function oldUi() {
   const box = $('#oldB'); if (!box) return;
   if (!old.length || oldDismissed) { box.hidden = true; return; }
   const tot = old.reduce((a, b) => a + bItems(b.id).length, 0);
+  // Türkçe bulunma eki: 1'de, 3'te, 6'da, 10'da, 40'ta …
+  const de = n => { const d = n % 10, t = n % 100;
+    const e = d ? 'de de te te te da de de da'.split(' ')[d - 1] : t ? 'da de da ta de ta te de da'.split(' ')[t / 10 - 1] : 'de';
+    return n + "'" + e; };
   $('#oldTx').innerHTML = old.length === 1
-    ? 'Önceki okutmada (<b>Okutma ' + old[0].n + '</b>) <b>' + tot + ' karekod</b> var. Artık gerekmeyecekse silin.'
-    : 'Önceki okutmalarda karekod var: ' + old.map(b => '<b>Okutma ' + b.n + '</b> (' + bItems(b.id).length + ')').join(', ') + '. Artık gerekmeyecekse silin.';
+    ? '<b>Okutma ' + de(old[0].n) + '</b> <b>' + tot + ' karekod</b> duruyor. Bu sayım bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.'
+    : 'Önceki okutmalarda karekod duruyor: ' + old.map(b => '<b>Okutma ' + b.n + '</b> (' + bItems(b.id).length + ')').join(', ') + '. Bu sayımlar bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.';
   box.hidden = false;
 }
 var oldDismissed = false;
