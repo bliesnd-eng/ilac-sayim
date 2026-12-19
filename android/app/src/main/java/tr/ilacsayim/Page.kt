@@ -11,7 +11,7 @@ import java.net.URL
  * Sayfaya Android köprüsü eklenir.
  */
 object Page {
-    const val LIVE = "https://bliesnd-eng.github.io/ilac-sayim/index.html"
+    const val LIVE = "https://ilacsayimi.github.io/index.html"
     private const val ANCHOR = "window.__test ="
 
     private fun cache(ctx: Context) = File(ctx.filesDir, "live.html")
@@ -45,7 +45,7 @@ object Page {
         return s
     }
 
-    private const val BASE = "https://bliesnd-eng.github.io/ilac-sayim/"
+    private const val BASE = "https://ilacsayimi.github.io/"
 
     /**
      * Sitenin index.html dışındaki dosyaları (örn. ilaclar.json): önce yayındaki
