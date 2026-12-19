@@ -143,7 +143,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .dlg .row{margin-top:0}
 #toast{position:fixed;left:50%;bottom:124px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;display:none;gap:12px;align-items:center;z-index:5;max-width:calc(100% - 32px)}
 #toast button{min-height:32px;background:none;border-color:currentColor;color:inherit;padding:0 10px}
-#trial{background:#fff4d6;color:#5a3d00;border:1px solid #e8c770;border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#trial[hidden],#dTrial[hidden]{display:none}#trial .row,#dTrial .row{margin:0}#trial a,#dTrial a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#dTrial{background:#fff4d6;color:#5a3d00;border-radius:10px;padding:10px 12px;display:grid;gap:8px}
+#trial{background:#fff4d6;color:#5a3d00;border:1px solid #e8c770;border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#trial[hidden],#dTrial[hidden],#oldB[hidden]{display:none}#oldB{background:var(--soft);border:2px solid var(--red);border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#oldB .row{margin:0}#oldB #oldDel{background:var(--red);color:#fff;border-color:var(--red)}#trial .row,#dTrial .row{margin:0}#trial a,#dTrial a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#dTrial{background:#fff4d6;color:#5a3d00;border-radius:10px;padding:10px 12px;display:grid;gap:8px}
 #splash{position:fixed;inset:0;z-index:3000;background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .4s}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:120px;height:120px;opacity:0;transform:scale(.4);animation:spLogo 1s cubic-bezier(.34,1.56,.64,1) forwards}
@@ -170,6 +170,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </div></header>
 
 <main class="wrap">
+  <div id="oldB" hidden><div id="oldTx"></div><div class="row"><button type="button" id="oldDel" style="flex:1">Sil ve yeni okutma</button><button type="button" id="oldKeep" style="flex:1">Kalsın</button></div></div>
   <div id="trial" hidden><div id="trialTx"></div><div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1">İletişime geç</a><button type="button" id="trialPw" style="flex:1">Şifre gir</button></div></div>
   <div id="view" aria-live="polite">
     <div id="idle">
@@ -380,6 +381,11 @@ function curBatch(create) {
   return b;
 }
 const bItems = id => items.filter(o => o.b === id);
+// Her açılışta yeni okutma: son okutma açık ve doluysa kapatılır (yeni okutma ilk okumada açılır). Boşsa aynı okutmayla devam edilir.
+{
+  const lb = batches[batches.length - 1];
+  if (lb && !lb.sharedAt && !lb.closed && bItems(lb.id).length) { lb.closed = Date.now(); saveB(); }
+}
 const hm = t => { const d = new Date(t); return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
 function pad2(n) { return String(n).padStart(2, '0'); }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -606,6 +612,7 @@ function bNo(id) { const b = batches.find(x => x.id === id); return b ? b.n : '?
 function prTabSync() { const has = Object.values(cat).some(x => x && x[1] > 0); $('#tPr').hidden = !has; if (!has && !$('#pPr').hidden) tab('l'); }
 function render() {
   prTabSync();
+  try { oldUi(); } catch (e) {}
   const qw = qWords(), qOn = qw.length > 0;
   const qItems = qOn ? items.filter(o => qHit(o, qw)) : items, qSet = qOn ? new Set(qItems) : null;
   const gs = groups(qItems);
@@ -1600,6 +1607,35 @@ try {
 } catch (e) {}
 
 render();
+/* ---------- açılışta eski okutma hatırlatması ---------- */
+function oldUi() {
+  const cb = curBatch(false);
+  const old = batches.filter(b => b !== cb && bItems(b.id).length);
+  const box = $('#oldB'); if (!box) return;
+  if (!old.length || oldDismissed) { box.hidden = true; return; }
+  const tot = old.reduce((a, b) => a + bItems(b.id).length, 0);
+  $('#oldTx').innerHTML = old.length === 1
+    ? 'Önceki okutmada (<b>Okutma ' + old[0].n + '</b>) <b>' + tot + ' karekod</b> var. Artık gerekmeyecekse silin.'
+    : 'Önceki okutmalarda karekod var: ' + old.map(b => '<b>Okutma ' + b.n + '</b> (' + bItems(b.id).length + ')').join(', ') + '. Artık gerekmeyecekse silin.';
+  box.hidden = false;
+}
+var oldDismissed = false;
+$('#oldKeep').onclick = () => { oldDismissed = true; oldUi(); };
+$('#oldDel').onclick = () => {
+  const cb = curBatch(false);
+  const old = batches.filter(b => b !== cb && bItems(b.id).length);
+  if (!old.length) { oldUi(); return; }
+  const ids = new Set(old.map(b => b.id)), tot = old.reduce((a, b) => a + bItems(b.id).length, 0);
+  const unshared = old.some(b => !b.sharedAt);
+  ask(old.length === 1 ? 'Okutma ' + old[0].n + ' silinsin mi?' : old.length + ' okutma silinsin mi?',
+    tot + ' kutunun kaydı bu cihazdan silinecek' + (unshared ? '. Bazıları henüz paylaşılmadı; gerekiyorsa önce paylaşın.' : '.') + ' Yeni okutmayla devam edilir.', () => {
+    items = items.filter(o => { if (ids.has(o.b)) { seen.delete(o.k); return false; } return true; });
+    batches = batches.filter(b => !ids.has(b.id));
+    if (!curBatch(false)) curBatch(true);
+    store.set(KEY, items); saveB(); render();
+    msg('ok', 'Silindi', 'Okutma ' + curBatch(false).n + ' ile devam edebilirsiniz.');
+  }, 'Evet, sil');
+};
 /* ---------- Üstte Ayarlar ve İletişim düğmeleri (sitede ve APK'da aynı; APK'nın eski eklentisi #setTop varsa kendi düğmesini eklemez) ---------- */
 try {
   const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
