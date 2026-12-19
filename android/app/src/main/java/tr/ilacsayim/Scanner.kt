@@ -2,6 +2,7 @@ package tr.ilacsayim
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Color
@@ -35,6 +36,8 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+import zxingcpp.BarcodeReader
 
 /** Tam ekran yerel tarayıcı: CameraX önizleme + ML Kit karekod okuma. */
 @SuppressLint("ViewConstructor")
@@ -105,7 +108,7 @@ class Scanner(
         modeBtn.setOnClickListener {
             mode = (mode + 1) % 3
             ctx.getSharedPreferences("scan", Context.MODE_PRIVATE).edit().putInt("zemin", mode).apply()
-            showMode(); marks.clear()
+            showMode(); marks.clear(); invHist.clear(); applyExposure()
         }
         top.addView(torch)
         val close = Button(ctx).apply { text = "Kapat"; setOnClickListener { close() } }
@@ -140,6 +143,19 @@ class Scanner(
             .build()
         val sc = BarcodeScanning.getClient(opts)
         scanner = sc
+        zx = try {
+            BarcodeReader().apply {
+                options.formats = if (linear) setOf(BarcodeReader.Format.DATA_MATRIX, BarcodeReader.Format.EAN_13,
+                    BarcodeReader.Format.EAN_8, BarcodeReader.Format.CODE_128) else setOf(BarcodeReader.Format.DATA_MATRIX)
+                options.tryHarder = true
+                options.tryRotate = linear
+                options.tryInvert = false
+                options.tryDownscale = true
+                options.maxNumberOfSymbols = 50
+                options.textMode = BarcodeReader.TextMode.PLAIN
+            }
+        } catch (_: Throwable) { null }
+        invHist.clear(); expSet = null
 
         val c = LifecycleCameraController(context)
         c.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
@@ -181,10 +197,35 @@ class Scanner(
             torch.visibility = if (c.cameraInfo?.hasFlashUnit() == false) GONE else VISIBLE
             torchOn = s == 1
             torch.text = if (torchOn) "Flaş açık" else "Flaş"
+            applyExposure()
         }
     }
 
     data class Found(val raw: String, val format: Int, val box: RectF?)
+
+    /** Siyah zeminde beyaz baskı aşırı parlayıp karekodun hücreleri birbirine karışmasın diye pozlamayı biraz düşürür. */
+    private var expSet: Int? = null
+    private fun applyExposure() {
+        val c = controller ?: return
+        try {
+            val st = c.cameraInfo?.exposureState ?: return
+            if (!st.isExposureCompensationSupported) return
+            val step = st.exposureCompensationStep.toFloat()
+            val r = st.exposureCompensationRange
+            val want = if (mode == 2 && step > 0f) (-1f / step).roundToInt().coerceIn(r.lower, r.upper) else 0
+            if (expSet == want) return
+            expSet = want
+            c.cameraControl?.setExposureCompensationIndex(want)
+        } catch (_: Exception) {}
+    }
+
+    /** zxing-cpp: ters renkli karekodlarda ML Kit'ten daha iyi, aynı karede birden fazla kodu okur. */
+    @Volatile private var zx: BarcodeReader? = null
+    private var zxBmp: Bitmap? = null
+    private var zxBuf: ByteArray? = null
+    private var invN = 0
+    /** Son okunan ters renkli kodlar: her kare kodların hepsini bulamadığı için kısa süre birlikte tutulur. */
+    private val invHist = java.util.concurrent.ConcurrentHashMap<String, Pair<Found, Long>>()
 
     private val invExec = Executors.newSingleThreadExecutor()
     private val invBusy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -209,13 +250,38 @@ class Scanner(
         val rs = plane.rowStride; val ps = plane.pixelStride
         val nv = ByteArray(w * h * 3 / 2)
         val row = ByteArray(rs)
+        val reader = zx
+        var bmp = zxBmp
+        if (reader != null && (bmp == null || bmp.width != w || bmp.height != h)) {
+            bmp = try { Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8) } catch (_: Throwable) { null }
+            zxBmp = bmp; zxBuf = bmp?.let { ByteArray(it.rowBytes * h) }
+        }
+        val zb = if (reader != null && bmp != null) zxBuf else null
+        val rb = bmp?.rowBytes ?: 0
+        // Her iki karede bir beyaz baskı 2x2 inceltilir: parlayıp birbirine yapışan noktalar (hücreler) ayrılır
+        val thin = (++invN and 1) == 1
+        val cur = IntArray(w); val prev = IntArray(w)
         for (y in 0 until h) {
             buf.position(y * rs)
             val n = minOf(rs, buf.remaining())
             buf.get(row, 0, n)
+            for (x in 0 until w) cur[x] = row[x * ps].toInt() and 0xff
+            if (thin) {
+                for (x in 0 until w) {
+                    val x1 = if (x + 1 < w) x + 1 else x
+                    var m = minOf(cur[x], cur[x1])
+                    if (y > 0) m = minOf(m, prev[x], prev[x1])
+                    prev[x] = cur[x]; cur[x] = m
+                }
+            }
             val o = y * w
-            for (x in 0 until w) nv[o + x] = LUT[row[x * ps].toInt() and 0xff]
+            for (x in 0 until w) nv[o + x] = LUT[cur[x]]
+            if (zb != null) {
+                val zo = y * rb
+                for (x in 0 until w) zb[zo + x] = (255 - cur[x]).toByte()
+            }
         }
+        if (zb != null) bmp!!.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(zb))
         java.util.Arrays.fill(nv, w * h, nv.size, 128.toByte())
         // Tampon (döndürülmemiş) koordinatlarından ekran koordinatlarına
         val toView: Matrix? = sensorToTarget?.let { st ->
@@ -227,14 +293,35 @@ class Scanner(
             try {
                 val res = com.google.android.gms.tasks.Tasks.await(
                     sc.process(InputImage.fromByteArray(nv, w, h, 0, InputImage.IMAGE_FORMAT_NV21)))
-                invFound = res.mapNotNull { b ->
+                val got = res.mapNotNull { b ->
                     val raw = b.rawValue ?: return@mapNotNull null
                     if (raw.isEmpty()) return@mapNotNull null
                     val r = b.boundingBox?.let { RectF(it) }
                     if (r != null && toView != null) toView.mapRect(r)
                     Found(raw, b.format, if (toView != null) r else null)
+                }.toMutableList()
+                if (zb != null && reader != null) {
+                    try {
+                        reader.read(bmp!!).forEach { z ->
+                            val raw = z.text ?: return@forEach
+                            if (raw.isEmpty() || z.error != null || got.any { it.raw == raw }) return@forEach
+                            val q = z.position
+                            val pts = floatArrayOf(q.topLeft.x.toFloat(), q.topLeft.y.toFloat(), q.topRight.x.toFloat(), q.topRight.y.toFloat(),
+                                q.bottomRight.x.toFloat(), q.bottomRight.y.toFloat(), q.bottomLeft.x.toFloat(), q.bottomLeft.y.toFloat())
+                            val box = if (toView != null) {
+                                toView.mapPoints(pts)
+                                RectF(minOf(pts[0], pts[2], pts[4], pts[6]), minOf(pts[1], pts[3], pts[5], pts[7]),
+                                    maxOf(pts[0], pts[2], pts[4], pts[6]), maxOf(pts[1], pts[3], pts[5], pts[7]))
+                            } else null
+                            got += Found(raw, zxFmt(z.format), box)
+                        }
+                    } catch (_: Throwable) {}
                 }
-                invAt = System.currentTimeMillis()
+                val now = System.currentTimeMillis()
+                got.forEach { invHist[it.raw] = it to now }
+                invHist.entries.removeIf { now - it.value.second > 900 }
+                invFound = invHist.values.map { it.first }
+                invAt = now
                 // Ters renkli kod bulunduysa normal okumayı beklemeden işle
                 if (invFound.isEmpty() && mode == 2) post { if (isOpen) marks.decay() }
                 if (invFound.isNotEmpty()) post {
@@ -246,6 +333,13 @@ class Scanner(
             } catch (_: Exception) {
             } finally { invBusy.set(false) }
         }
+    }
+
+    private fun zxFmt(f: BarcodeReader.Format) = when (f) {
+        BarcodeReader.Format.EAN_13 -> Barcode.FORMAT_EAN_13
+        BarcodeReader.Format.EAN_8 -> Barcode.FORMAT_EAN_8
+        BarcodeReader.Format.CODE_128 -> Barcode.FORMAT_CODE_128
+        else -> Barcode.FORMAT_DATA_MATRIX
     }
 
     private fun fmtName(f: Int) = when (f) {
@@ -311,6 +405,7 @@ class Scanner(
         preview.controller = null
         controller = null
         scanner?.close(); scanner = null
+        zx = null; invHist.clear(); expSet = null
         busy = false
         marks.clear()
         visibility = GONE

@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    val cam = "1.4.0"
+    val cam = "1.4.1"
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.activity:activity-ktx:1.9.3")
@@ -60,5 +60,7 @@ dependencies {
     implementation("androidx.camera:camera-view:$cam")
     implementation("androidx.camera:camera-mlkit-vision:$cam")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Ters renkli (siyah zemin) karekodlar için ikinci okuyucu
+    implementation("io.github.zxing-cpp:android:2.3.0")
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
 }
