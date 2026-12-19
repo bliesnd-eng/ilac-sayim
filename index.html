@@ -1600,6 +1600,51 @@ try {
 } catch (e) {}
 
 render();
+/* ---------- Üstte Ayarlar ve İletişim düğmeleri (sitede ve APK'da aynı; APK'nın eski eklentisi #setTop varsa kendi düğmesini eklemez) ---------- */
+try {
+  const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
+  if (det && hw && !document.getElementById('setTop')) {
+    const row = document.createElement('div');
+    row.setAttribute('style', 'flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;margin:-6px 0 6px');
+    const bst = 'min-height:40px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font:inherit;font-weight:700;cursor:pointer';
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'setTop';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Ayarlar';
+    b.setAttribute('style', bst);
+    const c = document.createElement('button');
+    c.type = 'button'; c.id = 'contactTop';
+    c.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4.1c-.6-.9-1-1.9-1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg>İletişim';
+    c.setAttribute('style', bst);
+    c.onclick = () => {
+      if (AB && typeof AB.contact === 'function') { try { AB.contact(); return; } catch (e) {} }
+      window.open(waUrl(), '_blank', 'noopener');
+    };
+    const ph = document.createComment('ayarlar');
+    const ov = document.createElement('div');
+    ov.id = 'setPage';
+    ov.setAttribute('style', 'position:fixed;inset:0;z-index:2000;background:var(--bg,#fff);color:var(--ink,#151515);overflow-y:auto;display:none');
+    ov.innerHTML = '<div style="position:sticky;top:0;z-index:1;background:var(--red,#c8102e);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px"><b style="font-size:20px">Ayarlar</b><button type="button" id="setClose" style="min-height:40px;padding:0 16px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;font-weight:700">Kapat</button></div><div class="wrap" id="setBody" style="padding-top:8px;padding-bottom:40px"></div>';
+    document.body.appendChild(ov);
+    const sm = det.querySelector('summary');
+    const closeSet = () => {
+      if (ov.style.display === 'none') return false;
+      ov.style.display = 'none'; document.body.style.overflow = '';
+      ph.replaceWith(det); det.open = false; det.style.display = 'none';
+      return true;
+    };
+    b.onclick = () => {
+      det.replaceWith(ph); ov.querySelector('#setBody').appendChild(det);
+      det.open = true; det.style.display = ''; if (sm) sm.style.display = 'none';
+      ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
+    };
+    ov.querySelector('#setClose').onclick = closeSet;
+    window.__nBack = closeSet;
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSet(); });
+    det.style.display = 'none';
+    row.append(b, c);
+    hw.insertBefore(row, hw.firstChild);
+  }
+} catch (e) { console.warn('üst düğmeler', e); }
 window.__test = { detect, decode, parseGS1, clean, expTxt, add, buildText, get items() { return items; } };
 }
 </script>
