@@ -55,7 +55,7 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 .cnt{display:flex;gap:22px;align-items:flex-end}
 .cnt b{display:block;font-size:48px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 .cnt span{font-size:14px;opacity:.85}
-#view{position:relative;min-height:220px;margin:16px 0 0;border-radius:16px;overflow:hidden;background:#0d0d0d;aspect-ratio:4/3;max-height:62vh;width:100%;display:grid;place-items:center;outline:4px solid transparent;transition:outline-color .15s}
+#view{position:relative;margin:16px 0 0;border-radius:12px;overflow:hidden;background:#0d0d0d;width:100%;outline:4px solid transparent;transition:outline-color .15s}
 #view.ok{outline-color:var(--ok)}#view.dup{outline-color:var(--warn)}#view.exp{outline-color:var(--red)}#msg.exp{background:var(--red);color:#fff}#msg.exp small{color:#fff}
 #scr{position:fixed;inset:0;z-index:8;background:#000;color:#fff}
 #scr video,#scr img,#ov{position:absolute;inset:0;width:100%;height:100%}
@@ -74,9 +74,9 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 #hList li{background:rgba(34,197,94,.18);border-left:4px solid #22c55e;border-radius:6px;padding:5px 9px;font-size:13px;line-height:1.3}
 #hList b{display:block;font-size:14px;overflow-wrap:anywhere}#hList span{opacity:.85;overflow-wrap:anywhere}
 #scr:not(.ph) #photoMore{display:none}
-#idle{color:#eee;text-align:center;padding:24px;display:grid;gap:14px;justify-items:center}
-#idle svg{width:96px;height:auto}
-#idle p{margin:0;max-width:34ch;color:#cfcfcf;font-size:15px}
+#idle{color:#eee;padding:10px 14px;display:flex;gap:12px;align-items:center}
+#idle svg{width:44px;height:auto;flex:none}
+#idle p{margin:0;color:#cfcfcf;font-size:14px;line-height:1.4}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
 .row>*{flex:1 1 150px}
 #msg{margin-top:12px;border-radius:12px;padding:12px 14px;background:var(--soft);border-left:5px solid var(--line);min-height:52px}
@@ -1822,15 +1822,16 @@ try {
   const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
   if (det && hw && !document.getElementById('setTop')) {
     const row = document.createElement('div');
-    row.setAttribute('style', 'flex-basis:100%;display:flex;gap:10px;flex-wrap:wrap;margin:-6px 0 6px');
-    const bst = 'min-height:40px;padding:0 14px;border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font:inherit;font-weight:700;cursor:pointer';
+    row.setAttribute('style', 'flex-basis:100%;display:flex;gap:clamp(6px,2vw,10px);flex-wrap:wrap;margin:-6px 0 6px');
+    // Üç düğme telefonda tek satıra sığsın: boşluk ve yazı ekran genişliğine göre küçülür
+    const bst = 'flex:1 1 auto;max-width:200px;white-space:nowrap;min-height:44px;padding:0 clamp(4px,1.8vw,14px);border-radius:10px;border:2px solid #fff;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font:inherit;font-size:clamp(13px,4vw,16px);font-weight:700;cursor:pointer';
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'setTop';
-    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Ayarlar';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-4px;margin-right:clamp(3px,1.4vw,8px)"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.6 7.6 0 0 0 1.7 1L11 21h4l.4-2.9a7.6 7.6 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Ayarlar';
     b.setAttribute('style', bst);
     const c = document.createElement('button');
     c.type = 'button'; c.id = 'contactTop';
-    c.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4.1c-.6-.9-1-1.9-1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg>İletişim';
+    c.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-4px;margin-right:clamp(3px,1.4vw,8px)"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7a11.8 11.8 0 0 1-4.6-4.1c-.6-.9-1-1.9-1-2.9 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.2 1.4 2.5 1.6.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.6.3.1.2.1.7-.1 1.3z"/></svg>İletişim';
     c.setAttribute('style', bst);
     c.onclick = () => {
       if (AB && typeof AB.contact === 'function') { try { AB.contact(); return; } catch (e) {} }
@@ -1860,7 +1861,7 @@ try {
     det.style.display = 'none';
     const h = document.createElement('button');
     h.type = 'button'; h.id = 'helpTop'; h.hidden = !helpOn();
-    h.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style="vertical-align:-4px;margin-right:8px"><path fill="currentColor" d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.6-7 4.5V20h14v-2.500C16 14.600 12.300 13 9 13zm7.500 0c-.4 0-.8 0-1.200.1 1.600 1 2.700 2.500 2.700 4.400V20h4v-2.500c0-2.900-2.900-4.500-5.500-4.500z"/></svg>Çalışanlar';
+    h.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-4px;margin-right:clamp(3px,1.4vw,8px)"><path fill="currentColor" d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.5 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.3 0-7 1.6-7 4.5V20h14v-2.500C16 14.600 12.300 13 9 13zm7.500 0c-.4 0-.8 0-1.200.1 1.600 1 2.700 2.500 2.700 4.400V20h4v-2.500c0-2.900-2.900-4.500-5.500-4.500z"/></svg>Çalışanlar';
     h.setAttribute('style', bst);
     h.onclick = openHelp;
     row.append(b, h, c);
