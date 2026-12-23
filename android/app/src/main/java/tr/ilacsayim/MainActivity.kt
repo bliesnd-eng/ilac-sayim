@@ -57,10 +57,12 @@ class MainActivity : AppCompatActivity() {
         const val RELEASES = "https://api.github.com/repos/bliesnd-eng/ilac-sayim/releases/latest"
         /** Deneme sürümünde (şifre yok ya da süresi dolmuş) telefon başına toplam paylaşılabilecek karekod. */
         const val TRIAL_MAX = Trial.MAX
+        private const val CLOCK = "İki telefonun saati farklı. Tarih ve saati otomatiğe alıp yeniden deneyin."
     }
 
     private lateinit var lic: License
     private lateinit var trial: Trial
+    private lateinit var helpers: Helpers
     private var web: WebView? = null
     private var scanner: Scanner? = null
     private var pendingLinear = false
@@ -96,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         lic = License(this)
         trial = Trial(this, lic.deviceCode())
+        helpers = Helpers(this, lic)
         handleLink(intent)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -133,18 +136,21 @@ class MainActivity : AppCompatActivity() {
         val d = i?.data ?: return false
         val text = d.toString()
         i.data = null
-        if (License.parse(text) == null) return false
+        if (License.parse(text) == null && !Izin.isGrant(text)) return false
         return when (lic.tryUnlock(text)) {
             0 -> { unlockedToast(); true }
+            4 -> { Toast.makeText(this, CLOCK, Toast.LENGTH_LONG).show(); false }
             2 -> { Toast.makeText(this, "Bu şifrenin süresi geçmiş. Yeni şifre isteyin.", Toast.LENGTH_LONG).show(); false }
             else -> { Toast.makeText(this, "Bu şifre bu telefona ait değil. Cihaz kodunu kontrol edin.", Toast.LENGTH_LONG).show(); false }
         }
     }
 
     private fun unlockedToast() {
-        val until = SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000))
-        Toast.makeText(this, "Uygulama açıldı: $until tarihine kadar", Toast.LENGTH_LONG).show()
+        val until = if (lic.helper()) helperUntil() + " saatine" else SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000)) + " tarihine"
+        Toast.makeText(this, "Uygulama açıldı: $until kadar", Toast.LENGTH_LONG).show()
     }
+
+    private fun helperUntil(): String = SimpleDateFormat("d MMMM HH:mm", Locale("tr")).format(Date(lic.expiry()))
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -216,6 +222,7 @@ class MainActivity : AppCompatActivity() {
                 when (lic.tryUnlock(input.text.toString())) {
                     0 -> { unlockedToast(); startApp() }
                     2 -> err.text = "Bu şifrenin süresi geçmiş. Yeni şifre isteyin."
+                    4 -> err.text = CLOCK
                     3 -> err.text = "10 haneli eski şifreler artık geçmiyor. Uygulama sahibinden yeni şifre (link) isteyin."
                     else -> err.text = "Şifre yanlış. Cihaz kodunu kontrol edin."
                 }
@@ -285,7 +292,8 @@ class MainActivity : AppCompatActivity() {
         val left = trialLeft()
         col.addView(t(if (expiredLic) "Kullanım süresi doldu" else "Deneme sürümü", 28f, true, red))
         if (expiredLic) {
-            col.addView(t("Şifrenizin süresi doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için yeni şifre gerekir.", 17f))
+            col.addView(t(if (lic.helper()) "Eczacının verdiği süre doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için eczacınızdan yeni izin isteyin."
+                else "Şifrenizin süresi doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için yeni şifre gerekir.", 17f))
         } else {
             col.addView(t("Hoş geldiniz! Uygulamayı ücretsiz deneyebilirsiniz.", 17f))
             val items = listOf(
@@ -306,6 +314,7 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(t("Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel şifre verilecek.", 15f, false, 0xFF5D5D5D.toInt()))
         col.addView(t("Cihaz kodu: ${lic.deviceCode()}", 18f, true).apply { setTextIsSelectable(true) })
+        col.addView(t("Eczanede çalışıyorsanız bu kodu eczacınıza söyleyin: kendi telefonundan size süreli izin verebilir.", 15f, false, 0xFF5D5D5D.toInt()))
         val ok = Button(this).apply {
             text = "Anladım"; textSize = 18f
             setBackgroundColor(red); setTextColor(Color.WHITE)
@@ -424,6 +433,10 @@ class MainActivity : AppCompatActivity() {
                 trial.left() > 0 -> "Deneme sürümü: kalan ${trial.left()} karekod, ${trial.daysLeft()} gün."
                 else -> "Deneme hakkınız doldu. Paylaşmak için şifre gerekir."
             }, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (lic.helper()) {
+            Toast.makeText(this, "Eczacının verdiği izin ${helperUntil()} saatine kadar geçerli.", Toast.LENGTH_LONG).show()
             return
         }
         val left = lic.daysLeft()
@@ -670,6 +683,9 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun trialLeft(): Int = this@MainActivity.trialLeft()
         @JavascriptInterface fun trialUsed(): Int = trial.usedCount()
         @JavascriptInterface fun trialDays(): Int = if (lic.activated()) 0 else trial.daysLeft()
+        @JavascriptInterface fun isHelper(): Boolean = lic.helper()
+        @JavascriptInterface fun helpers(): String = this@MainActivity.helpers.info()
+        @JavascriptInterface fun grant(dev: String, name: String): String = this@MainActivity.helpers.grant(dev, name)
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }

@@ -6,7 +6,9 @@ import android.provider.Settings
 import android.util.Base64
 import java.security.KeyFactory
 import java.security.MessageDigest
+import java.security.PublicKey
 import java.security.Signature
+import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Calendar
 
@@ -18,6 +20,7 @@ import java.util.Calendar
  * Şifre genelde link olarak gelir (https://ilacsayimi.github.io/ac.html#A...), elle yapıştırılabilir de.
  * Uygulama o ayın son günü bitene kadar açılır. Silinip yeniden kurulsa da
  * aynı şifre aynı tarihte biter, süre uzamaz.
+ * Eczacının çalışanlarına verdiği süreli izinler için bkz. [Izin].
  */
 class License(private val ctx: Context) {
     private val p = ctx.getSharedPreferences("lic2", Context.MODE_PRIVATE)
@@ -38,7 +41,7 @@ class License(private val ctx: Context) {
         }
 
         /** r||s (64 bayt) imzayı Java'nın beklediği DER biçimine çevirir. */
-        private fun der(raw: ByteArray): ByteArray {
+        internal fun der(raw: ByteArray): ByteArray {
             fun part(b: ByteArray): ByteArray {
                 var i = 0
                 while (i < b.size - 1 && b[i] == 0.toByte()) i++
@@ -50,12 +53,18 @@ class License(private val ctx: Context) {
             return byteArrayOf(0x30, body.size.toByte()) + body
         }
 
-        fun verify(device: String, yymm: String, sig: ByteArray): Boolean = try {
-            val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(PUB, Base64.DEFAULT)))
-            Signature.getInstance("SHA256withECDSA").run {
-                initVerify(key); update("ilac-sayim|A|$device|$yymm".toByteArray()); verify(der(sig))
+        /** Uygulama sahibinin açık anahtarı. */
+        internal fun ownerKey(): ECPublicKey =
+            KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.decode(PUB, Base64.DEFAULT))) as ECPublicKey
+
+        internal fun verifyText(key: PublicKey, text: String, sig: ByteArray): Boolean = try {
+            sig.size == 64 && Signature.getInstance("SHA256withECDSA").run {
+                initVerify(key); update(text.toByteArray()); verify(der(sig))
             }
         } catch (e: Exception) { false }
+
+        fun verify(device: String, yymm: String, sig: ByteArray): Boolean =
+            verifyText(ownerKey(), "ilac-sayim|A|$device|$yymm", sig)
 
         /** YYAA ayının son gününün bitişi (yerel saat). */
         fun endOf(yymm: String): Long {
@@ -94,8 +103,28 @@ class License(private val ctx: Context) {
         return sb.substring(0, 4) + "-" + sb.substring(4)
     }
 
-    /** 0: tamam, 1: şifre yanlış, 2: şifrenin süresi geçmiş, 3: eski tip (10 haneli) şifre. */
+    /** Açık olan süre eczacının verdiği çalışan izni mi (kendi şifresi değil). */
+    fun helper(): Boolean = p.getBoolean("yr", false)
+
+    /** Şifreyle gelen "çalışana izin verme" yetkisi; yoksa ya da bu telefon şu an yetkili değilse null. */
+    fun authority(): Izin.Yetki? {
+        if (helper() || !valid()) return null
+        val a = Izin.yetki(p.getString("au", "")!!, deviceCode()) ?: return null
+        return if (now() < endOf(a.yymm)) a else null
+    }
+
+    /**
+     * 0: tamam, 1: şifre yanlış, 2: şifrenin süresi geçmiş, 3: eski tip (10 haneli) şifre,
+     * 4: izni veren telefonun saati bu telefondan ileride.
+     */
     fun tryUnlock(input: String): Int {
+        if (Izin.isGrant(input)) {
+            val g = Izin.oku(input, deviceCode()) ?: return 1
+            if (g.start > now() + 60 * 60 * 1000L) return 4
+            if (g.end <= now()) return 2
+            if (g.end > expiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).apply()
+            return 0
+        }
         val c = parse(input) ?: return if (input.filter { it.isDigit() }.length == 10 && input.none { it.isLetter() }) 3 else 1
         val yymm = c.first
         val m = yymm.substring(2).toInt()
@@ -103,7 +132,8 @@ class License(private val ctx: Context) {
         if (!verify(deviceCode(), yymm, c.second)) return 1
         val e = endOf(yymm)
         if (e <= now()) return 2
-        if (e > expiry()) p.edit().putLong("exp", e).apply()
+        if (e > expiry() || (helper() && !valid())) p.edit().putLong("exp", e).putBoolean("yr", false).apply()
+        Izin.yetki(input, deviceCode())?.let { p.edit().putString("au", it.text).apply() }
         return 0
     }
 }

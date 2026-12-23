@@ -5,6 +5,7 @@ Eczanedeki ilaç kutularının karekodlarını (GS1 DataMatrix) okuyup sayan, te
 - Kamera ya da fotoğraf ile ekrandaki bütün karekodları aynı anda okur, aynı kutuyu ikinci kez saymaz.
 - Barkod (GTIN), seri no, son kullanma tarihi ve parti numarasını ayırır.
 - Tamam'a basınca sayımı .txt dosyası olarak kaydeder ve paylaşır.
+- Şifreli eczacı, "Çalışanlar" ekranından çalışanlarının telefonlarına süreli izin verebilir (site ve Android, sunucusuz; ayrıntı index.html'de LIC, Android'de Izin.kt).
 
 Uygulama: https://bliesnd-eng.github.io/ilac-sayim/
 
