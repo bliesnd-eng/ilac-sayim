@@ -143,6 +143,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .dlg .row{margin-top:0}
 #toast{position:fixed;left:50%;bottom:124px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;display:none;gap:12px;align-items:center;z-index:5;max-width:calc(100% - 32px)}
 #toast button{min-height:32px;background:none;border-color:currentColor;color:inherit;padding:0 10px}
+#ofB{background:var(--soft);border-left:5px solid var(--red);border-radius:8px;padding:10px 14px;margin-top:12px;overflow-wrap:anywhere}#ofB[hidden]{display:none}
 #trial{background:#fff4d6;color:#5a3d00;border:1px solid #e8c770;border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#trial[hidden],#dTrial[hidden],#oldB[hidden]{display:none}#oldB{background:var(--soft);border:2px solid var(--red);border-radius:12px;padding:10px 14px;margin-top:12px;display:grid;gap:8px;font-size:15px}#oldB .row{margin:0}#oldB #oldDel{background:var(--red);color:#fff;border-color:var(--red)}#trial .row,#dTrial .row{margin:0}#trial a,#dTrial a{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#dTrial{background:#fff4d6;color:#5a3d00;border-radius:10px;padding:10px 12px;display:grid;gap:8px}
 #splash{position:fixed;inset:0;z-index:3000;background:#c8102e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .4s}
 #splash.out{opacity:0;pointer-events:none}
@@ -172,6 +173,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <main class="wrap">
   <div id="oldB" hidden><div id="oldTx"></div><div class="row"><button type="button" id="oldDel" style="flex:1">Sil ve yeni okutma</button><button type="button" id="oldKeep" style="flex:1">Kalsın</button></div></div>
+  <div id="ofB" hidden></div>
   <div id="trial" hidden><div id="trialTx"></div><div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1">İletişime geç</a><button type="button" id="trialPw" style="flex:1">Şifre gir</button></div></div>
   <div id="view" aria-live="polite">
     <div id="idle">
@@ -1259,7 +1261,7 @@ function openDone(bid) {
   $('#copyBtn').hidden = false;
   dlgB = bid;
   fileTxt = buildText(its);
-  const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const name = 'okutma-' + b.n + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.txt';
   file = new File([fileTxt], name, { type: 'text/plain' });
   $('#dTitle').textContent = bid === 0 ? 'Bütün okutmalar birleştirildi' : 'Okutma ' + b.n + ' hazır';
@@ -1369,7 +1371,7 @@ async function saveText(name, text, type) {
 $('#bkBtn').onclick = async () => {
   if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
   const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
-  const who = (set.who || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
   if (r) toast(r);
 };
@@ -1402,7 +1404,9 @@ const LIC = (() => {
        SERT, uygulama sahibinin "ilac-sayim|Y|ECZACIKODU|YYAA|n-d-p|AÇIK" imzasıdır (p günde en çok n cihaza d günlük izin).
      - İzin: "Z<başlangıç dakikası, 36 tabanı>.CALISANKODU.ECZACIKODU.YYAA.n-d-p.AÇIK.SERT.IMZA". IMZA, eczacının anahtarıyla
        "ilac-sayim|Z|CALISANKODU|başlangıç|AÇIK" imzasıdır. Çalışanın telefonu iki imzayı da doğrular; bitiş başlangıç + d gündür,
-       eczacının şifresinin bitişini geçemez. Aynı izin yeniden girilince süre uzamaz. Site ve APK için aynı izin geçer. */
+       eczacının şifresinin bitişini geçemez. Aynı izin yeniden girilince süre uzamaz. Site ve APK için aynı izin geçer.
+     - Eczane adı (isteğe bağlı): yetkinin ve iznin sonunda ".N<ad, base64url>.<imza>". İmza uygulama sahibinindir:
+       "ilac-sayim|N|ECZACIKODU|YYAA|AÇIK|<ad, base64url>". İzinli telefonda ekranda ve dosya adında görünür. */
   const K = 'ilacSayim.lic.v2', K1 = 'ilacSayim.lic.v1', B32 = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const W = [72,255,138,134,92,67,138,90,199,196,129,177,153,90,203,215,61,19,27,215,134,244,153,150,60,191,39,159,237,29,29,196];
   const enc = t => new TextEncoder().encode(t);
@@ -1414,7 +1418,7 @@ const LIC = (() => {
   const body = S => ['v2', S.seed, S.fp, S.dev, S.legacy ? 1 : 0, S.pw || '', S.f || 0, S.u || 0].concat(S.au ? [S.au, JSON.stringify(S.gr || [])] : []).join('|');
   const sign = async S => { S.sig = hex(await hm('lic|' + body(S))).slice(0, 32); store.set(K, S); };
   const endOf = yymm => new Date(2000 + +yymm.slice(0, 2), +yymm.slice(2, 4), 1).getTime();
-  let S = null, exp = 0, okReady = false, helper = false, au = null;
+  let S = null, exp = 0, okReady = false, helper = false, of = '', au = null;
   const PUB = 'BN6dxcVAh4I9jv6ubduoz12fgOrsAAyyuiAOfoYZMXgsJNsZ1LoOXMYnWhIH2IMypK8KDHJiicGLI7j84UdLmaA=';
   let pk = null;
   const pub = () => pk || (pk = crypto.subtle.importKey('raw', Uint8Array.from(atob(PUB), c => c.charCodeAt(0)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
@@ -1436,13 +1440,21 @@ const LIC = (() => {
     const m = +y.slice(2); if (m < 1 || m > 12) return false;
     return crypto.subtle.verify(SG, await pub(), b64d(cert + '=='), enc('ilac-sayim|Y|' + dev + '|' + y + '|' + lim + '|' + pubk));
   }
+  // Eczane adı: { name, nx } (nx: izne aynen eklenecek bölüm); yoksa ya da imzası yanlışsa boş
+  async function readName(dev, y, pubk, nm, sig) {
+    try {
+      if (nm && await crypto.subtle.verify(SG, await pub(), b64d(sig + '=='), enc('ilac-sayim|N|' + dev + '|' + y + '|' + pubk + '|' + nm)))
+        return { name: new TextDecoder().decode(b64d(nm + '==='.slice((nm.length + 3) % 4))), nx: '.N' + nm + '.' + sig };
+    } catch (e) {}
+    return { name: '', nx: '' };
+  }
   // Şifre linkindeki yetki: { y, n, d, p, lim, pub, cert, prv, t } ya da null
   async function readAuth(t) {
-    const m = /W(\d{4})[A-Za-z0-9_-]{86}\.Y((\d{1,3})-(\d{1,3})-(\d{1,3}))\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{43})/.exec(String(t).replace(/\s/g, ''));
-    try { return m && await certOk(S.dev, m[1], m[2], m[6], m[7]) ? { t: m[0], y: m[1], lim: m[2], n: +m[3], d: +m[4], p: +m[5], pub: m[6], cert: m[7], prv: m[8] } : null; } catch (e) { return null; }
+    const m = /W(\d{4})[A-Za-z0-9_-]{86}\.Y((\d{1,3})-(\d{1,3})-(\d{1,3}))\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{43})(?:\.N([A-Za-z0-9_-]{1,80})\.([A-Za-z0-9_-]{86}))?/.exec(String(t).replace(/\s/g, ''));
+    try { return m && await certOk(S.dev, m[1], m[2], m[6], m[7]) ? { t: m[0], y: m[1], lim: m[2], n: +m[3], d: +m[4], p: +m[5], pub: m[6], cert: m[7], prv: m[8], ...await readName(S.dev, m[1], m[6], m[9], m[10]) } : null; } catch (e) { return null; }
   }
   // Çalışan izni: { s: başlangıç ms, e: bitiş ms, dev, t } ya da null (imza yanlışsa)
-  const isGrant = t => /Z([0-9a-z]{1,8})\.([A-Z2-9]{8})\.([A-Z2-9]{8})\.(\d{4})\.(\d{1,3}-(\d{1,3})-\d{1,3})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})/.exec(String(t).replace(/\s/g, ''));
+  const isGrant = t => /Z([0-9a-z]{1,8})\.([A-Z2-9]{8})\.([A-Z2-9]{8})\.(\d{4})\.(\d{1,3}-(\d{1,3})-\d{1,3})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})\.([A-Za-z0-9_-]{86})(?:\.N([A-Za-z0-9_-]{1,80})\.([A-Za-z0-9_-]{86}))?/.exec(String(t).replace(/\s/g, ''));
   async function readGrant(m) {
     try {
       if (dash(m[2]) !== S.dev || !await certOk(dash(m[3]), m[4], m[5], m[7], m[8])) return null;
@@ -1450,7 +1462,7 @@ const LIC = (() => {
       const k = await crypto.subtle.importKey('raw', raw, EC, false, ['verify']);
       if (!await crypto.subtle.verify(SG, k, b64d(m[9] + '=='), enc('ilac-sayim|Z|' + m[2] + '|' + m[1] + '|' + m[7]))) return null;
       const s = parseInt(m[1], 36) * 6e4;
-      return { s, e: Math.min(s + +m[6] * 864e5, endOf(m[4])), t: m[0] };
+      return { s, e: Math.min(s + +m[6] * 864e5, endOf(m[4])), t: m[0], of: (await readName(dash(m[3]), m[4], m[7], m[10], m[11])).name || 'Eczacı ' + dash(m[3]) };
     } catch (e) { return null; }
   }
   async function fresh(f) {
@@ -1475,7 +1487,7 @@ const LIC = (() => {
       } else { S = await fresh(f); await sign(S); }
       if (S.pw) {
         const z = isGrant(S.pw), g = z && await readGrant(z), c = !z && parse(S.pw);
-        if (g) { exp = g.e; helper = true; }
+        if (g) { exp = g.e; helper = true; of = g.of; }
         else if (c && await chk(S.dev, c)) exp = endOf(c.y); else { S.pw = ''; await sign(S); }
       }
       if (S.au) au = await readAuth(S.au);
@@ -1495,7 +1507,7 @@ const LIC = (() => {
       if (g.s > now() + 36e5) return 6;
       S.f = 0; S.u = 0;
       if (g.e <= now()) { await sign(S); return 2; }
-      if (g.e > exp) { exp = g.e; S.pw = g.t; helper = true; }
+      if (g.e > exp) { exp = g.e; S.pw = g.t; helper = true; of = g.of; }
       await sign(S);
       return 0;
     }
@@ -1515,7 +1527,7 @@ const LIC = (() => {
   }
   // Eczacı tarafı: verilen izinler ve yeni izin
   const canHelp = () => !!au && !helper && valid() && now() < endOf(au.y);
-  const helpers = () => canHelp() ? { n: au.n, d: au.d, p: au.p, end: endOf(au.y), now: now(), list: S.gr || [] } : null;
+  const helpers = () => canHelp() ? { n: au.n, d: au.d, p: au.p, name: au.name, end: endOf(au.y), now: now(), list: S.gr || [] } : null;
   async function grant(dev, name) {
     if (!canHelp()) return { err: 'yetki' };
     if (dev === S.dev) return { err: 'kendi' };
@@ -1526,14 +1538,14 @@ const LIC = (() => {
     const m = Math.floor(t / 6e4), s = m.toString(36), d8 = dev.replace('-', '');
     const k = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: au.prv, x: b64e(b64d(au.pub + '==').slice(0, 32)), y: b64e(b64d(au.pub + '==').slice(32)) }, EC, false, ['sign']);
     const sg = b64e(await crypto.subtle.sign(SG, k, enc('ilac-sayim|Z|' + d8 + '|' + s + '|' + au.pub)));
-    const g = { dev, name, t: m * 6e4, e: Math.min(m * 6e4 + au.d * 864e5, endOf(au.y)), code: ['Z' + s, d8, S.dev.replace('-', ''), au.y, au.lim, au.pub, au.cert, sg].join('.') };
+    const g = { dev, name, t: m * 6e4, e: Math.min(m * 6e4 + au.d * 864e5, endOf(au.y)), code: ['Z' + s, d8, S.dev.replace('-', ''), au.y, au.lim, au.pub, au.cert, sg].join('.') + au.nx };
     S.gr = all.filter(x => x.t > t - 400 * 864e5).concat(g);
     await sign(S);
     return g;
   }
   const valid = () => okReady && now() < exp;
   const daysLeft = () => Math.max(0, Math.ceil((exp - now()) / 864e5));
-  return { helpers, grant, get helper() { return helper; }, get dev() { return S ? S.dev : ''; }, get exp() { return exp; }, get last() { return S ? S.last || 0 : 0; }, get wait() { return S ? Math.max(0, (S.u || 0) - Date.now()) : 0; }, ready, unlock, valid, daysLeft, mac: async t => hex(await hm('t|' + t)).slice(0, 32) };
+  return { helpers, grant, get helper() { return helper; }, get of() { return helper ? of : ''; }, get dev() { return S ? S.dev : ''; }, get exp() { return exp; }, get last() { return S ? S.last || 0 : 0; }, get wait() { return S ? Math.max(0, (S.u || 0) - Date.now()) : 0; }, ready, unlock, valid, daysLeft, mac: async t => hex(await hm('t|' + t)).slice(0, 32) };
 })();
 /* Deneme sürümü: şifre yoksa (ya da süresi dolduysa) uygulama açılır, ama paylaşılan dosyaya en fazla 50 karekod eklenir. */
 /* SITE_TRIAL true: tarayıcıda da deneme var (ilk açılıştan sonra TRIAL_DAYS gün, toplam TRIAL_MAX karekod).
@@ -1581,6 +1593,8 @@ function trialCommit() {
   store.set(TKEY, [...u]); trialSign(); lockUi();
 }
 function isHelper() { if (AB) { try { return typeof AB.isHelper === 'function' && !!AB.isHelper(); } catch (e) { return false; } } return LIC.helper; }
+// İzinli telefonda izni veren eczanenin adı (adı yoksa eczacının cihaz kodu); eczacının kendi telefonunda boş
+function helperOf() { if (!isHelper()) return ''; if (AB) { try { return typeof AB.helperOf === 'function' ? String(AB.helperOf()) : ''; } catch (e) { return ''; } } return LIC.of; }
 const untilTx = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function devCode() { if (AB) { try { if (typeof AB.deviceCode === 'function') return AB.deviceCode(); } catch (e) {} return ''; } return LIC.dev; }
 function waUrl() { const c = devCode(); return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için şifre istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); }
@@ -1597,6 +1611,9 @@ function lockUi() {
   if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.' : isHelper() ? '<b>Eczacının verdiği süre doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için eczacınızdan yeni izin isteyin. Cihaz kodunuz: <b>' + devCode() + '</b>' : '<b>' + (LIC.exp && !AB ? 'Şifrenizin süresi doldu.' : trialDays() === 0 ? 'Deneme süresi doldu.' : 'Deneme hakkınız doldu.') + '</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
   document.querySelectorAll('.waL').forEach(a => { a.href = waUrl(); });
   const ht = $('#helpTop'); if (ht) ht.hidden = !helpOn();
+  const of = tr ? '' : helperOf();
+  $('#ofB').hidden = !of;
+  if (of) $('#ofB').innerHTML = '<b>' + esc(of) + '</b> adına sayım yapıyorsunuz.';
   if (AB) return;
   const need = !LIC.valid();
   const on = need && (!SITE_TRIAL || lockOpen);
@@ -1759,7 +1776,8 @@ function helpShow(g) {
   q.addData(link); q.make();
   $('#hpQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
   $('#hpFor').textContent = (g.name ? g.name + ' · ' : '') + g.dev + ' · ' + untilTx(g.e) + ' saatine kadar';
-  $('#hpWa').href = 'https://wa.me/?text=' + encodeURIComponent('Eczane İlaç Sayım izniniz (' + g.dev + ') ' + untilTx(g.e) + ' saatine kadar geçerli. Sayım yapacağınız telefonda bu linke dokunun:\n' + link);
+  const hn = (helpInfo() || {}).name;
+  $('#hpWa').href = 'https://wa.me/?text=' + encodeURIComponent((hn ? hn + ' adına ' : 'Eczane ') + 'İlaç Sayım izniniz (' + g.dev + ') ' + untilTx(g.e) + ' saatine kadar geçerli. Sayım yapacağınız telefonda bu linke dokunun:\n' + link);
   $('#hpCopy').dataset.l = link; $('#hpCopy').textContent = 'Linki kopyala';
   $('#hpOut').hidden = false;
   $('#hpOut').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -1772,9 +1790,9 @@ function helpUi() {
     $('#hpLeft').hidden = true; $('#hpList').innerHTML = '<li>Henüz izin verilmedi.</li>'; return;
   }
   const from = h.now - h.p * 864e5, rec = h.list.filter(g => g.t > from).sort((a, b) => a.t - b.t), left = Math.max(0, h.n - rec.length);
-  $('#hpTx').textContent = 'İzin verdiğiniz telefon ' + h.d + ' gün boyunca sınırsız sayım yapar ve paylaşır. Süre bitince izin kendiliğinden kapanır.';
+  $('#hpTx').textContent = 'İzin verdiğiniz telefon ' + h.d + ' gün boyunca sınırsız sayım yapar ve paylaşır. Süre bitince izin kendiliğinden kapanır.' + (h.name ? ' O telefonda ve gönderdiği dosyanın adında eczanenizin adı görünür.' : '');
   $('#hpLeft').hidden = false;
-  $('#hpLeft').innerHTML = h.p + ' günde ' + h.n + ' cihaza izin verebilirsiniz. Kalan: <b>' + left + ' cihaz</b>' + (rec.length ? '. Sonraki hak ' + untilTx(rec[0].t + h.p * 864e5) + ' yenilenir.' : '.');
+  $('#hpLeft').innerHTML = (h.name ? 'Eczane: <b>' + esc(h.name) + '</b><br>' : '') + h.p + ' günde ' + h.n + ' cihaza izin verebilirsiniz. Kalan: <b>' + left + ' cihaz</b>' + (rec.length ? '. Sonraki hak ' + untilTx(rec[0].t + h.p * 864e5) + ' yenilenir.' : '.');
   $('#hpList').innerHTML = h.list.slice().sort((a, b) => b.t - a.t).slice(0, 30).map(g => '<li><span><b>' + esc(g.name || 'Adsız') + '</b><small>' + esc(g.dev) + ' · ' + (g.e > h.now ? untilTx(g.e) + ' saatine kadar' : 'süresi doldu') + '</small></span>' + (g.e > h.now ? '<button type="button" data-d="' + esc(g.dev) + '">Göster</button>' : '') + '</li>').join('') || '<li>Henüz izin verilmedi.</li>';
 }
 function openHelp() { $('#hpErr').textContent = ''; $('#hpOut').hidden = true; helpUi(); $('#helpPage').hidden = false; $('#helpPage').scrollTop = 0; document.body.style.overflow = 'hidden'; }

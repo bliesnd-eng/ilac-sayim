@@ -29,9 +29,9 @@ addEventListener('hashchange', () => location.reload());
   const m = document.getElementById('m');
   const raw = decodeURIComponent(location.hash.slice(1)).replace(/\s/g, '');
   // Şifre (A/W); eczacının şifresinde çalışan izni yetkisi de varsa sonunda ".Yn-d-p.açık.sertifika.gizli" bulunur
-  const c = /([AW])(\d{4})([A-Za-z0-9_-]{86})(\.Y\d{1,3}-\d{1,3}-\d{1,3}\.[A-Za-z0-9_-]{86}\.[A-Za-z0-9_-]{86}\.[A-Za-z0-9_-]{43})?/.exec(raw);
+  const c = /([AW])(\d{4})([A-Za-z0-9_-]{86})(\.Y\d{1,3}-\d{1,3}-\d{1,3}\.[A-Za-z0-9_-]{86}\.[A-Za-z0-9_-]{86}\.[A-Za-z0-9_-]{43}(?:\.N[A-Za-z0-9_-]{1,80}\.[A-Za-z0-9_-]{86})?)?/.exec(raw);
   // Çalışan izni (Z): hem sitede hem Android uygulamasında geçer
-  const z = /Z([0-9a-z]{1,8})\.([A-Z2-9]{8})\.[A-Z2-9]{8}\.\d{4}\.\d{1,3}-(\d{1,3})-\d{1,3}(\.[A-Za-z0-9_-]{86}){3}/.exec(raw);
+  const z = /Z([0-9a-z]{1,8})\.([A-Z2-9]{8})\.[A-Z2-9]{8}\.\d{4}\.\d{1,3}-(\d{1,3})-\d{1,3}(?:\.[A-Za-z0-9_-]{86}){3}(?:\.N([A-Za-z0-9_-]{1,80})\.[A-Za-z0-9_-]{86})?/.exec(raw);
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
   m.textContent = '';
   if (!c && !z) { m.append(el('p', '', 'Bu linkte geçerli bir şifre yok. Linkin tamamını kopyaladığınızdan emin olun ya da uygulama sahibinden yeni link isteyin.')); return; }
@@ -40,8 +40,10 @@ addEventListener('hashchange', () => location.reload());
   if (z ? !android : c[1] === 'W') { location.replace('./#sifre=' + code); return; }
   if (z) document.querySelector('h1').textContent = 'İlaç Sayım izni';
   const fin = z ? '' : new Date(2000 + +c[2].slice(0, 2), +c[2].slice(2, 4), 0).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  let ad = '';
+  try { if (z && z[4]) ad = new TextDecoder().decode(Uint8Array.from(atob(z[4].replace(/-/g, '+').replace(/_/g, '/')), x => x.charCodeAt(0))); } catch (e) {}
   m.append(el('p', '', z
-    ? 'Eczacınız ' + z[2].slice(0, 4) + '-' + z[2].slice(4) + ' kodlu telefona ' + z[3] + ' günlük sayım izni verdi. Cihaz kodunu nerede gördüyseniz orada açın.'
+    ? (ad || 'Eczacınız') + ', ' + z[2].slice(0, 4) + '-' + z[2].slice(4) + ' kodlu telefona ' + z[3] + ' günlük sayım izni verdi. Cihaz kodunu nerede gördüyseniz orada açın.'
     : 'Bu şifre İlaç Sayım Android uygulaması içindir ve ' + fin + ' sonuna kadar geçerlidir.'));
   if (android) {
     const a = el('a', 'b', 'Uygulamada aç');

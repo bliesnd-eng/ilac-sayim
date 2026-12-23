@@ -436,7 +436,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (lic.helper()) {
-            Toast.makeText(this, "Eczacının verdiği izin ${helperUntil()} saatine kadar geçerli.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "${lic.helperOf().ifEmpty { "Eczacı" }}: izniniz ${helperUntil()} saatine kadar geçerli.", Toast.LENGTH_LONG).show()
             return
         }
         val left = lic.daysLeft()
@@ -684,6 +684,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun trialUsed(): Int = trial.usedCount()
         @JavascriptInterface fun trialDays(): Int = if (lic.activated()) 0 else trial.daysLeft()
         @JavascriptInterface fun isHelper(): Boolean = lic.helper()
+        @JavascriptInterface fun helperOf(): String = lic.helperOf()
         @JavascriptInterface fun helpers(): String = this@MainActivity.helpers.info()
         @JavascriptInterface fun grant(dev: String, name: String): String = this@MainActivity.helpers.grant(dev, name)
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
