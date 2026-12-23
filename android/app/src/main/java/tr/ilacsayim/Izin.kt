@@ -18,15 +18,18 @@ import java.security.spec.ECPublicKeySpec
  *   "ilac-sayim|Y|ECZACIKODU|YYAA|n-d-p|AÇIK" metnine attığı imzadır.
  * İzin: "Z<başlangıç dakikası, 36 tabanı>.CALISANKODU.ECZACIKODU.YYAA.n-d-p.AÇIK.SERT.IMZA".
  *   IMZA, eczacının gizli anahtarıyla "ilac-sayim|Z|CALISANKODU|başlangıç|AÇIK" imzasıdır.
+ * Eczane adı (isteğe bağlı) ikisinin de sonundadır: ".N<ad, base64url>.<imza>"; imza uygulama sahibinin
+ *   "ilac-sayim|N|ECZACIKODU|YYAA|AÇIK|<ad, base64url>" imzasıdır.
  */
 object Izin {
     private const val B = "[A-Za-z0-9_-]"
-    private val YETKI = Regex("[AW](\\d{4})$B{86}\\.Y((\\d{1,3})-(\\d{1,3})-(\\d{1,3}))\\.($B{86})\\.($B{86})\\.($B{43})")
-    private val IZIN = Regex("Z([0-9a-z]{1,8})\\.([A-Z2-9]{8})\\.([A-Z2-9]{8})\\.(\\d{4})\\.(\\d{1,3}-(\\d{1,3})-\\d{1,3})\\.($B{86})\\.($B{86})\\.($B{86})")
+    private val YETKI = Regex("[AW](\\d{4})$B{86}\\.Y((\\d{1,3})-(\\d{1,3})-(\\d{1,3}))\\.($B{86})\\.($B{86})\\.($B{43})(?:\\.N($B{1,80})\\.($B{86}))?")
+    private val IZIN = Regex("Z([0-9a-z]{1,8})\\.([A-Z2-9]{8})\\.([A-Z2-9]{8})\\.(\\d{4})\\.(\\d{1,3}-(\\d{1,3})-\\d{1,3})\\.($B{86})\\.($B{86})\\.($B{86})(?:\\.N($B{1,80})\\.($B{86}))?")
 
     class Yetki(val text: String, val yymm: String, val limits: String, val devices: Int, val days: Int, val period: Int,
-                val pub: String, val cert: String, val prv: String)
-    class Sure(val start: Long, val end: Long)
+                val pub: String, val cert: String, val prv: String, val name: String, val nameText: String)
+    /** of: izni veren eczanenin adı, yoksa eczacının cihaz kodu. */
+    class Sure(val start: Long, val end: Long, val of: String)
 
     private fun clean(t: String) = t.filterNot { it.isWhitespace() }
     private fun dash(d: String) = d.substring(0, 4) + "-" + d.substring(4)
@@ -37,6 +40,11 @@ object Izin {
         yymm.substring(2).toInt() in 1..12 &&
             License.verifyText(License.ownerKey(), "ilac-sayim|Y|$device|$yymm|$limits|$pub", dec(cert))
     } catch (e: Exception) { false }
+
+    /** İmzası doğruysa eczane adı, değilse boş. */
+    private fun name(device: String, yymm: String, pub: String, nm: String, sig: String): String = try {
+        if (nm.isNotEmpty() && License.verifyText(License.ownerKey(), "ilac-sayim|N|$device|$yymm|$pub|$nm", dec(sig))) String(dec(nm)) else ""
+    } catch (e: Exception) { "" }
 
     private fun publicKey(pub: String): PublicKey {
         val b = dec(pub)
@@ -49,7 +57,9 @@ object Izin {
         val m = YETKI.find(clean(input)) ?: return null
         val g = m.groupValues
         if (!certOk(device, g[1], g[2], g[6], g[7])) return null
-        return Yetki(m.value, g[1], g[2], g[3].toInt(), g[4].toInt(), g[5].toInt(), g[6], g[7], g[8])
+        val nm = name(device, g[1], g[6], g[9], g[10])
+        return Yetki(m.value, g[1], g[2], g[3].toInt(), g[4].toInt(), g[5].toInt(), g[6], g[7], g[8],
+            nm, if (nm.isEmpty()) "" else ".N${g[9]}.${g[10]}")
     }
 
     fun isGrant(input: String) = IZIN.containsMatchIn(clean(input))
@@ -60,7 +70,8 @@ object Izin {
         val ok = dash(g[2]) == device && certOk(dash(g[3]), g[4], g[5], g[7], g[8]) &&
             License.verifyText(publicKey(g[7]), "ilac-sayim|Z|${g[2]}|${g[1]}|${g[7]}", dec(g[9]))
         val start = g[1].toLong(36) * 60_000L
-        if (ok) Sure(start, minOf(start + g[6].toInt() * License.DAY, License.endOf(g[4]))) else null
+        if (ok) Sure(start, minOf(start + g[6].toInt() * License.DAY, License.endOf(g[4])),
+            name(dash(g[3]), g[4], g[7], g[10], g[11]).ifEmpty { "Eczacı " + dash(g[3]) }) else null
     } catch (e: Exception) { null }
 
     /** DER imzayı r||s (64 bayt) biçimine çevirir. */
@@ -84,6 +95,6 @@ object Izin {
         val sig = Signature.getInstance("SHA256withECDSA").run {
             initSign(key); update("ilac-sayim|Z|$h|$s|${a.pub}".toByteArray()); sign()
         }
-        return listOf("Z$s", h, master.replace("-", ""), a.yymm, a.limits, a.pub, a.cert, enc(raw(sig))).joinToString(".")
+        return listOf("Z$s", h, master.replace("-", ""), a.yymm, a.limits, a.pub, a.cert, enc(raw(sig))).joinToString(".") + a.nameText
     }
 }

@@ -106,6 +106,9 @@ class License(private val ctx: Context) {
     /** Açık olan süre eczacının verdiği çalışan izni mi (kendi şifresi değil). */
     fun helper(): Boolean = p.getBoolean("yr", false)
 
+    /** İzinli telefonda izni veren eczane; değilse boş. */
+    fun helperOf(): String = if (helper()) p.getString("of", "")!! else ""
+
     /** Şifreyle gelen "çalışana izin verme" yetkisi; yoksa ya da bu telefon şu an yetkili değilse null. */
     fun authority(): Izin.Yetki? {
         if (helper() || !valid()) return null
@@ -122,7 +125,7 @@ class License(private val ctx: Context) {
             val g = Izin.oku(input, deviceCode()) ?: return 1
             if (g.start > now() + 60 * 60 * 1000L) return 4
             if (g.end <= now()) return 2
-            if (g.end > expiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).apply()
+            if (g.end > expiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).putString("of", g.of).apply()
             return 0
         }
         val c = parse(input) ?: return if (input.filter { it.isDigit() }.length == 10 && input.none { it.isLetter() }) 3 else 1

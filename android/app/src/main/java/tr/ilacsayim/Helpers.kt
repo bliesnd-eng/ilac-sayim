@@ -29,7 +29,7 @@ class Helpers(private val ctx: Context, private val lic: License) {
     /** Sayfadaki "Çalışanlar" ekranının verisi; yetki yoksa "null". */
     @Synchronized fun info(): String {
         val a = lic.authority() ?: return "null"
-        return JSONObject().put("n", a.devices).put("d", a.days).put("p", a.period)
+        return JSONObject().put("n", a.devices).put("d", a.days).put("p", a.period).put("name", a.name)
             .put("end", License.endOf(a.yymm)).put("now", lic.now()).put("list", JSONArray(list)).toString()
     }
 
