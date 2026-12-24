@@ -159,8 +159,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #intro .ok{min-height:56px;font-size:18px}#intro small{color:var(--mut);text-align:center}
 #helpTop[hidden]{display:none}#helpPage{position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);overflow-y:auto}#helpPage[hidden],#hpOut[hidden]{display:none}#helpPage .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px}#helpPage .top button{min-height:40px;padding:0 16px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;font-weight:700}#helpPage .wrap{padding-top:16px;padding-bottom:40px;display:grid;gap:12px}#helpPage p{margin:0}#helpPage h3{margin:12px 0 0;font-size:19px}#hpLeft{background:var(--soft);border-radius:12px;padding:12px 14px}#hpDev{text-transform:uppercase;letter-spacing:.08em;font-size:20px}#hpGo{min-height:56px;font-size:18px}#hpErr{color:var(--redk);font-weight:600}#hpErr:empty{display:none}#hpOut{border:2px solid var(--red);border-radius:16px;padding:16px;display:grid;gap:12px;text-align:center}#hpQr{background:#fff;border-radius:10px;padding:4px;width:min(300px,100%);margin:0 auto}#hpQr svg{display:block;width:100%;height:auto}#hpOut a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:12px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#hpList{list-style:none;margin:0;padding:0}#hpList li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}#hpList small{display:block;color:var(--mut)}
 #whoAsk{position:fixed;inset:0;z-index:98;background:var(--bg);display:grid;place-items:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}#whoAsk[hidden]{display:none}#whoAsk .lk{max-width:420px;width:100%;display:grid;gap:12px}#whoAsk h2{font-size:28px;margin:0;color:var(--redk)}#whoAsk p{margin:0;color:var(--mut)}#whoAsk input{font-size:20px;min-height:56px}#whoAsk .ok{min-height:56px;font-size:18px}#whoAsk .ok:disabled{opacity:.5}
-#legal{position:fixed;inset:0;z-index:2600;background:var(--bg);color:var(--ink);overflow-y:auto}#legal[hidden]{display:none}#legal .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}#legal .top button{min-height:40px;border:2px solid #fff;background:none;color:#fff}#legal .wrap{padding-top:4px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}#legal h2{font-size:20px;margin:24px 0 8px;color:var(--redk)}#legal h3{font-size:16px;margin:18px 0 4px}#legal p{margin:0 0 10px}#legal ul{margin:0 0 10px;padding-left:20px;display:grid;gap:6px}#legal a{color:var(--redk);overflow-wrap:anywhere}
-button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;border:0;background:none;color:var(--mut);font-size:13px;font-weight:500;text-decoration:underline}
+#legal{position:fixed;inset:0;z-index:2600;background:var(--bg);color:var(--ink);overflow-y:auto}#legal[hidden]{display:none}#legal .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}#legal .top button{min-height:40px;border:2px solid #fff;background:none;color:#fff}#legal .wrap{padding-top:4px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}#legal h2{font-size:20px;margin:24px 0 8px;color:var(--redk)}#legal h3{font-size:16px;margin:18px 0 4px}#legal p{margin:0 0 10px}#legal ul{margin:0 0 10px;padding-left:20px;display:grid;gap:6px}#legal .ln{min-height:0;padding:0;border:0;background:none;color:var(--redk);font-weight:400;text-decoration:underline}#legal a{color:var(--redk);overflow-wrap:anywhere}
+p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--mut);font-size:13px}.lgL button{min-height:36px;padding:0 4px;border:0;background:none;color:var(--mut);font-size:13px;font-weight:500;text-decoration:underline}
+.yh{margin:26px 0 8px;font-size:14px;color:var(--redk)}.yl{background:var(--soft);border-radius:14px;overflow:hidden}.yl>*{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px;border:0;border-radius:0;background:none;color:var(--ink);font-weight:600;text-align:left;text-decoration:none}.yl>*+*{border-top:1px solid var(--line)}.yl svg{flex:none;color:var(--redk)}.yl .ar{color:var(--mut)}.yl span{flex:1}.yl small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 @keyframes spLogo{to{opacity:1;transform:none}}@keyframes spUp{to{opacity:1;transform:none}}@keyframes spIn{to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#view{transition:none}}
 </style>
@@ -249,9 +250,14 @@ button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;borde
     <input id="rsIn" type="file" accept=".json,application/json" hidden>
     <p class="hint">Yedek dosyası bütün okutmaları, ilaç adlarını ve ayarları içerir. Geri yüklenince bu telefondaki okutmaların yerine geçer.</p>
     <div class="row"><button type="button" id="undoBtn">Son okumayı geri al</button><button type="button" id="clrBtn">Tüm sayımı sil</button></div>
-    <button type="button" class="lgL">Künye, KVKK ve kullanım notu</button>
+    <h3 class="yh">Yardım</h3>
+    <div class="yl">
+      <a id="yAl" href="https://wa.me/bliestz" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h3v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h4v1h-7v2h6a3 3 0 0 0 3-3v-9a9 9 0 0 0-9-9z"/></svg><span>Yardım Al<small>WhatsApp'tan yazın</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></a>
+      <button type="button" data-lg="gizlilik"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 1 3 5v6c0 5.500 3.800 10.700 9 12 5.200-1.300 9-6.500 9-12V5zm1 16h-2v-6h2zm0-8h-2V7h2z"/></svg><span>Gizlilik Politikası<small>KVKK aydınlatma metni</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></button>
+      <button type="button" data-lg="sozlesme"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.500L18.500 9z"/></svg><span>Kullanım Sözleşmesi<small>Koşullar ve kullanım notu</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></button>
+    </div>
   </details>
-  <button type="button" class="lgL">Künye, KVKK ve kullanım notu</button>
+  <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </main>
 
 <div class="bar"><div class="wrap"><button class="pri" id="doneBtn" type="button">Paylaş</button><p id="imza"></p></div></div>
@@ -270,7 +276,7 @@ button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;borde
   <button class="pri ok" id="inOk" type="button">Anladım</button>
   <button type="button" id="inPw" style="min-height:52px">Şifrem var</button>
   <small>Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.</small>
-  <button type="button" class="lgL">Künye, KVKK ve kullanım notu</button>
+  <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </div></div>
 <div id="whoAsk" hidden><div class="lk">
   <h2>Sayımı yapan kim?</h2>
@@ -278,7 +284,7 @@ button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;borde
   <label class="f" for="whoIn">Sayımı yapan kişi</label>
   <input id="whoIn" type="text" autocomplete="off" maxlength="30" placeholder="Örneğin Ahmet" enterkeyhint="done">
   <button class="pri ok" id="whoOk" type="button">Sayıma başla</button>
-  <button type="button" class="lgL">Künye, KVKK ve kullanım notu</button>
+  <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </div></div>
 <div id="helpPage" hidden><div class="top"><b style="font-size:20px">Çalışanlar</b><button type="button" id="hpClose">Kapat</button></div><div class="wrap">
   <p id="hpTx"></p>
@@ -316,23 +322,13 @@ button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;borde
   <button class="pri" id="lkBtn" type="button">Şifreyi gir</button>
   <div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:#25d366;color:#fff;font-weight:700;text-decoration:none">WhatsApp ile cihaz kodunu gönder</a></div>
   <div class="row"><button type="button" id="lkClose" style="flex:1">Deneme sürümüyle devam et</button></div>
-  <button type="button" class="lgL">Künye, KVKK ve kullanım notu</button>
+  <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </div></div>
 
-<div id="legal" role="dialog" aria-modal="true" aria-labelledby="lgH" hidden><div class="top"><b id="lgH" style="font-size:20px">Künye ve KVKK</b><button type="button" id="lgClose">Kapat</button></div><div class="wrap">
-  <h2>Künye</h2>
-  <p><b>Eczane İlaç Sayım</b><br>Hazırlayan ve sunan: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
-
-  <h2>Kullanım notu</h2>
-  <ul>
-    <li>Bu uygulama resmî bir uygulama değildir. Türkiye İlaç ve Tıbbi Cihaz Kurumu (TİTCK), Sağlık Bakanlığı ya da başka bir kurumla bağlantısı yoktur; İlaç Takip Sistemi'ne bildirim yapmaz.</li>
-    <li>İlaç adları <a href="https://www.titck.gov.tr" target="_blank" rel="noopener">TİTCK</a>'nın yayımladığı SKRS E-Reçete İlaç Listesi'nden alınır<span id="lgCat"></span>. Listede eksik ya da eski kayıt olabilir.</li>
-    <li>Uygulama sayıma yardımcı olur. Adet, son kullanma tarihi ve parti bilgisini kullanmadan önce kutularla karşılaştırın.</li>
-    <li>Kayıtlar yalnızca bu cihazda durduğu için silinirse uygulama sahibi geri getiremez. Önemli sayımları paylaşıp saklayın.</li>
-  </ul>
-
+<div id="legal" role="dialog" aria-modal="true" aria-labelledby="lgH" hidden><div class="top"><b id="lgH" style="font-size:20px"></b><button type="button" id="lgClose">Kapat</button></div><div class="wrap">
+<div id="lg-gizlilik">
   <h2>KVKK aydınlatma metni</h2>
-  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 10. maddesi uyarınca bilgi vermek içindir; onay istemez. Veri sorumlusu, iletişim bilgileri yukarıda yazan İsmail Emre SÜRMELİ'dir ("uygulama sahibi").</p>
+  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 10. maddesi uyarınca bilgi vermek içindir; onay istemez. Veri sorumlusu, iletişim bilgileri sayfanın sonunda yazan İsmail Emre SÜRMELİ'dir ("uygulama sahibi").</p>
 
   <h3>Yalnızca bu cihazda duran bilgiler</h3>
   <p>Uygulamanın sayım kayıtlarını toplayan bir sunucusu yoktur. Aşağıdakiler uygulama sahibine kendiliğinden gönderilmez:</p>
@@ -371,6 +367,39 @@ button.lgL{display:block;margin:12px auto 0;min-height:36px;padding:0 10px;borde
   <h3>Haklarınız</h3>
   <p>Kanunun 11. maddesine göre verinizin işlenip işlenmediğini, amacını ve kimlere aktarıldığını öğrenebilir; bilgi, düzeltme ve silme isteyebilir, bunların aktarılan kişilere bildirilmesini talep edebilir; yalnızca otomatik analizle aleyhinize çıkan sonuca itiraz edebilir ve kanuna aykırı işleme yüzünden uğradığınız zararın giderilmesini isteyebilirsiniz.</p>
   <p>Başvurunuzu <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a> adresine yazabilirsiniz. En geç 30 gün içinde yanıtlanır. Yanıt yetersizse Kişisel Verileri Koruma Kurulu'na şikâyet hakkınız vardır.</p>
+</div>
+<div id="lg-sozlesme">
+  <h2>Kullanım koşulları</h2>
+  <p>Bu sözleşme, uygulamayı sunan İsmail Emre SÜRMELİ ("uygulama sahibi") ile uygulamayı siteden ya da Android'de kullanan kişi arasındadır. Uygulamayı kullanarak bu koşulları kabul edersiniz; kabul etmiyorsanız kullanmayın.</p>
+  <h3>1. Uygulama ne yapar</h3>
+  <p>İlaç kutularındaki karekodları kamerayla okur, sayar ve listeyi dosya olarak paylaşmanızı sağlar.</p>
+  <ul>
+    <li>Resmî bir uygulama değildir. Türkiye İlaç ve Tıbbi Cihaz Kurumu (TİTCK), Sağlık Bakanlığı ya da başka bir kurumla bağlantısı yoktur; İlaç Takip Sistemi'ne bildirim yapmaz.</li>
+    <li>İlaç adları <a href="https://www.titck.gov.tr" target="_blank" rel="noopener">TİTCK</a>'nın yayımladığı SKRS E-Reçete İlaç Listesi'nden alınır<span id="lgCat"></span>. Listede eksik ya da eski kayıt olabilir.</li>
+  </ul>
+  <h3>2. Kullanım hakkı ve şifre</h3>
+  <p>Uygulamanın kendisi size devredilmez, yalnızca kullanım hakkı verilir. Şifresiz kullanımda ilk açılıştan sonra 7 gün içinde toplam 100 karekod paylaşılabilir. Şifre tek bir cihaza özeldir ve üzerinde yazan tarihe kadar geçerlidir; başkasına devredilemez.</p>
+  <p>Çalışan izni varsa eczacı, şifresinde tanımlı sınırlar içinde kendi çalışanlarının telefonlarına süreli izin verebilir.</p>
+  <h3>3. Sizin sorumluluğunuz</h3>
+  <ul>
+    <li>Adet, son kullanma tarihi ve parti bilgisini kullanmadan önce kutularla karşılaştırın. Uygulama yanlış ya da eksik okuyabilir.</li>
+    <li>Sayımlar yalnızca cihazınızda durur; silinirse uygulama sahibi geri getiremez. Önemli sayımları paylaşıp saklayın.</li>
+    <li>Paylaştığınız dosyaların doğru kişiye gitmesinden ve cihazınızın güvenliğinden siz sorumlusunuz.</li>
+    <li>Şifre ve deneme sınırlarını aşmaya çalışmayın, uygulamayı hukuka aykırı bir iş için kullanmayın.</li>
+  </ul>
+  <h3>4. Fikrî haklar</h3>
+  <p>Uygulamanın tasarımı ve kodu uygulama sahibine aittir; izinsiz çoğaltılamaz ve satılamaz. İçindeki açık kaynak bileşenler kendi lisanslarına, ilaç listesi kaynağının koşullarına tabidir.</p>
+  <h3>5. Güncelleme ve dış hizmetler</h3>
+  <p>Uygulama güncellenebilir, özellikleri değişebilir. Site ve güncellemeler GitHub üzerinden, yazışma WhatsApp üzerinden yürür; bu hizmetlerdeki kesintiler uygulama sahibinin elinde değildir.</p>
+  <h3>6. Sorumluluğun sınırı</h3>
+  <p>Uygulama olduğu gibi sunulur; kesintisiz ve hatasız çalışacağı garanti edilmez. Uygulama sahibi, kontrol edilmeden kullanılan sayım sonuçlarından ve silinen kayıtlardan doğan zararlardan kanunun izin verdiği ölçüde sorumlu değildir. Kast ve ağır kusur hâlleri ile kanunun size tanıdığı, sözleşmeyle kaldırılamayan haklar saklıdır.</p>
+  <h3>7. Sona erme</h3>
+  <p>Uygulamayı kaldırarak ya da siteyi kullanmayı bırakarak istediğiniz an vazgeçebilirsiniz. Bu koşullara aykırı kullanımda yeni şifre verilmeyebilir.</p>
+  <h3>8. Değişiklik ve uygulanacak hukuk</h3>
+  <p>Koşullar değişirse yeni metin bu sayfada, güncelleme tarihiyle yayımlanır. Türk hukuku uygulanır. Kişisel veriler için <button type="button" class="ln" data-lg="gizlilik">Gizlilik Politikası</button> geçerlidir.</p>
+</div>
+  <h2>Künye ve iletişim</h2>
+  <p><b>Eczane İlaç Sayım</b><br>Hazırlayan ve sunan: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
   <p class="hint">Son güncelleme: 24 Aralık 2026</p>
 </div></div>
 
@@ -1769,17 +1798,24 @@ $('#hpCopy').onclick = async () => {
 };
 $('#hpMerge').onclick = () => { closeHelp(); $('#mergeBtn').click(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
-/* ---------- Künye, KVKK ve kullanım notu ---------- */
+/* ---------- Gizlilik Politikası, Kullanım Sözleşmesi ve künye ---------- */
 // Metin uygulamanın gerçekte yaptığını anlatır: saklanan bilgi ya da dış hizmet değişirse #legal da güncellenmeli.
+// Doğrudan adres: ilacsayimi.github.io/#gizlilik ve /#sozlesme
+const LG = { gizlilik: 'Gizlilik Politikası', sozlesme: 'Kullanım Sözleşmesi' };
 let lgOver = '';
-function openLegal() {
+function openLegal(k) {
   $('#lgCat').textContent = baseInfo && baseInfo.date ? ' (liste tarihi ' + baseInfo.date + ')' : '';
-  lgOver = document.body.style.overflow; document.body.style.overflow = 'hidden';
+  $('#lgH').textContent = LG[k];
+  Object.keys(LG).forEach(x => { $('#lg-' + x).hidden = x !== k; });
+  if ($('#legal').hidden) { lgOver = document.body.style.overflow; document.body.style.overflow = 'hidden'; }
   $('#legal').hidden = false; $('#legal').scrollTop = 0; $('#lgClose').focus();
 }
 function closeLegal() { if ($('#legal').hidden) return false; $('#legal').hidden = true; document.body.style.overflow = lgOver; return true; }
-document.querySelectorAll('.lgL').forEach(b => { b.onclick = openLegal; });
+document.querySelectorAll('[data-lg]').forEach(b => { b.onclick = () => openLegal(b.dataset.lg); });
 $('#lgClose').onclick = closeLegal;
+const lgHash = () => { const k = location.hash.slice(1); if (!Object.hasOwn(LG, k)) return; history.replaceState(null, '', location.pathname + location.search); const sp = document.getElementById('splash'); if (sp) sp.remove(); catReady.then(() => openLegal(k)); };
+lgHash(); addEventListener('hashchange', lgHash);
+$('#yAl').onclick = e => { const c = devCode(); e.currentTarget.href = 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için yardım istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); };
 // Yalnızca en üstteki sayfa kapansın, altındaki Ayarlar açık kalsın
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && closeLegal()) e.stopImmediatePropagation(); }, true);
 /* ---------- Üstte Ayarlar ve İletişim düğmeleri (sitede ve APK'da aynı; APK'nın eski eklentisi #setTop varsa kendi düğmesini eklemez) ---------- */
