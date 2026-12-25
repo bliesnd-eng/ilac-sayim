@@ -951,7 +951,8 @@ async function detect(canvas) {
 }
 
 /* ---------- tam ekran tarayıcı ---------- */
-const scr = $('#scr'), vid = $('#vid'), ov = $('#ov'), octx = ov.getContext('2d');
+let vid = $('#vid');
+const scr = $('#scr'), ov = $('#ov'), octx = ov.getContext('2d');
 const cv = $('#cv'), ctx = cv.getContext('2d', { willReadFrequently: true });
 let mode = null, marks = [], sess = { n: 0, list: [] }, mediaSc = 1;
 function openScr(m) {
@@ -1019,12 +1020,20 @@ function process(res, quietDup) {
 
 /* canlı kamera */
 let stream = null, busy = false, loopT = null;
+// iOS 27 Safari, aynı <video>'ya ikinci kez kamera bağlanınca görüntüyü %56 boyutta çiziyor (WebKit 330932): her açılışta yeni <video> kullan.
+function newVid() {
+  const v = document.createElement('video');
+  v.id = 'vid'; v.muted = true; v.playsInline = true;
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+  vid.srcObject = null; vid.replaceWith(v); vid = v;
+}
 async function startCam() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail();
   openScr('cam');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
   } catch (e) { return camFail(e); }
+  newVid();
   vid.srcObject = stream;
   try { await vid.play(); } catch (e) {}
   try { const t = stream.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}
