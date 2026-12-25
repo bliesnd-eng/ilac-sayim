@@ -372,7 +372,7 @@ class Scanner(
                     val s = st.optString(i)
                     if (s == "new") nNew++
                     val box = b.box ?: return@forEachIndexed
-                    if (s == "new" || s == "dup") fresh += Marks.M(RectF(box), s == "new", now, b.raw, ex?.optString(i) ?: "")
+                    if (s == "new" || s == "dup" || s == "past") fresh += Marks.M(RectF(box), s == "new", now, b.raw, ex?.optString(i) ?: "", s == "past")
                 }
                 marks.set(fresh)
                 val seen = maxOf(fresh.size, list.size)
@@ -380,7 +380,9 @@ class Scanner(
                 hTot.text = o.optInt("tot").toString()
                 val nOld = (0 until st.length()).count { st.optString(it) == "dup" }
                 val nNewSeen = (0 until st.length()).count { st.optString(it) == "new" }
-                hSee.text = if (seen > 0) "Ekranda $seen karekod: $nNewSeen yeni, $nOld önceden sayılmış"
+                val nPast = (0 until st.length()).count { st.optString(it) == "past" }
+                hSee.text = if (seen > 0) "Ekranda $seen karekod: $nNewSeen yeni, $nOld önceden sayılmış" +
+                    (if (nPast > 0) ", $nPast tarihi geçmiş (sayılmadı)" else "")
                 else "Karekod tanınmadı, biraz yaklaştırın."
                 val last = o.optJSONArray("last")
                 if (last != null) hList.text = (0 until last.length()).joinToString("\n") { last.optString(it) }
@@ -414,7 +416,7 @@ class Scanner(
 
     /** Karekodların üzerine yeşil/turuncu kutular çizer. */
     class Marks(ctx: Context) : View(ctx) {
-        data class M(val r: RectF, val ok: Boolean, val t: Long, val k: String, val exp: String = "")
+        data class M(val r: RectF, val ok: Boolean, val t: Long, val k: String, val exp: String = "", val past: Boolean = false)
 
         private var ms = listOf<M>()
         private val st = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 8f }
@@ -443,7 +445,7 @@ class Scanner(
                 fl.color = if (warn) 0x40DC2626 else if (m.ok) 0x3822C55E else 0x2EF59E0B
                 st.color = col
                 c.drawRoundRect(r, 14f, 14f, fl); c.drawRoundRect(r, 14f, 14f, st)
-                val lab = (if (m.ok) "✓ Sayıldı" else "Zaten sayılmış") +
+                val lab = (if (m.ok) "✓ Sayıldı" else if (m.past) "SAYILMADI" else "Zaten sayılmış") +
                     (if (m.exp == "gecti") " · SKT geçmiş" else if (m.exp == "yakin") " · SKT yakın" else "")
                 val tw = tx.measureText(lab) + 20
                 val ly = if (r.top - 48 < 0) r.bottom + 4 else r.top - 48

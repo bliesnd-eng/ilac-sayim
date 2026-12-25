@@ -8,7 +8,7 @@ try {
       const out = arr.map(a => { try { const r = process([{ text: a.t, fmt: a.f, pts: [] }], true)[0]; ex.push(r && r.exp ? r.exp : ''); return r ? r.st : ''; } catch (e) { ex.push(''); return ''; } });
       return JSON.stringify({ s: out, e: ex, n: sess.n, tot: items.length, last: sess.list.slice(0, 3).map(o => { try { return (nameOf(o.gtin) ? nameOf(o.gtin) + ' · ' : '') + plainTxt(o); } catch (e) { return ''; } }) });
     };
-    window.__nClose = () => { mode = null; try { if (sess.n) msg('ok', sess.n + ' yeni kutu sayıldı', 'Toplam ' + items.length + ' kutu.'); render(); } catch (e) {} };
+    window.__nClose = () => { mode = null; try { if (typeof sessEnd === 'function') sessEnd(); else if (sess.n) msg('ok', sess.n + ' yeni kutu sayıldı', 'Toplam ' + items.length + ' kutu.'); render(); } catch (e) {} };
   }
 } catch (e) { console.warn('android köprüsü', e); }
 /* ---------- Ayarlar: SKT uyarı süresi (SKT sekmesindeki seçimle aynı) ---------- */
@@ -18,7 +18,7 @@ try {
     const lab = document.createElement('label'); lab.className = 'f'; lab.htmlFor = 'expDays2'; lab.textContent = 'Son kullanma tarihi uyarısı';
     const s2 = sel.cloneNode(true); s2.id = 'expDays2'; s2.value = sel.value;
     const hint = document.createElement('p'); hint.className = 'hint';
-    hint.textContent = 'Bu süre içinde tarihi dolacak kutular okunurken kırmızı uyarı verilir ve SKT sekmesinde "Yaklaşanlar" altında listelenir.';
+    hint.textContent = 'Bu süre içinde tarihi dolacak kutular okunurken kırmızı uyarı verilir ve SKT sekmesinde "Yaklaşanlar" altında listelenir. Tarihi geçmiş kutular uyarı verir ama sayılmaz.';
     s2.onchange = () => { sel.value = s2.value; sel.dispatchEvent(new Event('change')); };
     sel.addEventListener('change', () => { s2.value = sel.value; });
     const sm = det.querySelector('summary');
