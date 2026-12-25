@@ -155,6 +155,17 @@ class Scanner(
                 options.textMode = BarcodeReader.TextMode.PLAIN
             }
         } catch (_: Throwable) { null }
+        zxN = try {
+            BarcodeReader().apply {
+                options.formats = setOf(BarcodeReader.Format.DATA_MATRIX)
+                options.tryHarder = true
+                options.tryRotate = true // telefon dik tutulunca kamera görüntüsü yan gelir
+                options.tryInvert = false
+                options.tryDownscale = true
+                options.maxNumberOfSymbols = 50
+                options.textMode = BarcodeReader.TextMode.PLAIN
+            }
+        } catch (_: Throwable) { null }
         invHist.clear(); expSet = null
 
         val c = LifecycleCameraController(context)
@@ -170,7 +181,7 @@ class Scanner(
             val found = (result.getValue(sc) ?: emptyList()).mapNotNull { b ->
                 b.rawValue?.takeIf { it.isNotEmpty() }?.let { Found(it, b.format, b.boundingBox?.let { r -> RectF(r) }) }
             }.toMutableList()
-            // Ters renkli (siyah zemin üstüne beyaz) karekodlar ayrı bir geçişte okunur
+            // Ters renkli ve ML Kit'in çözemediği karekodlar ayrı geçişlerde okunur
             lastNormal = found.toList(); normAt = now
             if (now - invAt < 600) invFound.forEach { f -> if (found.none { it.raw == f.raw }) found += f }
             handle(found)
@@ -186,6 +197,9 @@ class Scanner(
                 val m = mode
                 if (m != 1 && !invBusy.get()) {
                     try { invertedPass(p, sc, sensorToTarget) } catch (_: Exception) { invBusy.set(false) }
+                }
+                if (m != 2 && !normBusy.get()) {
+                    try { normalPass(p, sensorToTarget) } catch (_: Exception) { normBusy.set(false) }
                 }
                 if (m == 2) p.close() else ml.analyze(p)
             }
@@ -231,6 +245,13 @@ class Scanner(
     private val invBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var invFound: List<Found> = emptyList()
     @Volatile private var invAt = 0L
+    /** Beyaz zeminde ikinci okuyucu: noktalı/kaymış püskürtme baskılı karekodları ML Kit çözemeyebiliyor. */
+    @Volatile private var zxN: BarcodeReader? = null
+    private var zxNBmp: Bitmap? = null
+    private var zxNBuf: ByteArray? = null
+    private var normLast = 0L
+    private val normExec = Executors.newSingleThreadExecutor()
+    private val normBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     private var lastNormal: List<Found> = emptyList()
     private var normAt = 0L
 
@@ -283,11 +304,7 @@ class Scanner(
         }
         if (zb != null) bmp!!.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(zb))
         java.util.Arrays.fill(nv, w * h, nv.size, 128.toByte())
-        // Tampon (döndürülmemiş) koordinatlarından ekran koordinatlarına
-        val toView: Matrix? = sensorToTarget?.let { st ->
-            val inv = Matrix()
-            if (Matrix(p.imageInfo.sensorToBufferTransformMatrix).invert(inv)) { inv.postConcat(st); inv } else null
-        }
+        val toView = bufferToView(p, sensorToTarget)
         invBusy.set(true)
         invExec.execute {
             try {
@@ -305,35 +322,85 @@ class Scanner(
                         reader.read(bmp!!).forEach { z ->
                             val raw = z.text ?: return@forEach
                             if (raw.isEmpty() || z.error != null || got.any { it.raw == raw }) return@forEach
-                            val q = z.position
-                            val pts = floatArrayOf(q.topLeft.x.toFloat(), q.topLeft.y.toFloat(), q.topRight.x.toFloat(), q.topRight.y.toFloat(),
-                                q.bottomRight.x.toFloat(), q.bottomRight.y.toFloat(), q.bottomLeft.x.toFloat(), q.bottomLeft.y.toFloat())
-                            val box = if (toView != null) {
-                                toView.mapPoints(pts)
-                                RectF(minOf(pts[0], pts[2], pts[4], pts[6]), minOf(pts[1], pts[3], pts[5], pts[7]),
-                                    maxOf(pts[0], pts[2], pts[4], pts[6]), maxOf(pts[1], pts[3], pts[5], pts[7]))
-                            } else null
-                            got += Found(raw, zxFmt(z.format), box)
+                            got += Found(raw, zxFmt(z.format), zxBox(z.position, toView))
                         }
                     } catch (_: Throwable) {}
                 }
-                val now = System.currentTimeMillis()
-                got.forEach { invHist[it.raw] = it to now }
-                invHist.entries.removeIf { now - it.value.second > 900 }
-                invFound = invHist.values.map { it.first }
-                invAt = now
-                // Ters renkli kod bulunduysa normal okumayı beklemeden işle
-                if (invFound.isEmpty() && mode == 2) post { if (isOpen) marks.decay() }
-                if (invFound.isNotEmpty()) post {
-                    if (!isOpen) return@post
-                    val all = invFound.toMutableList()
-                    if (System.currentTimeMillis() - normAt < 600) lastNormal.forEach { f -> if (all.none { it.raw == f.raw }) all += f }
-                    handle(all)
-                }
+                publish(got)
             } catch (_: Exception) {
             } finally { invBusy.set(false) }
         }
     }
+
+    /** Tampon (döndürülmemiş) koordinatlarından ekran koordinatlarına. */
+    private fun bufferToView(p: ImageProxy, sensorToTarget: Matrix?): Matrix? = sensorToTarget?.let { st ->
+        val inv = Matrix()
+        if (Matrix(p.imageInfo.sensorToBufferTransformMatrix).invert(inv)) { inv.postConcat(st); inv } else null
+    }
+
+    private fun zxBox(q: BarcodeReader.Position, toView: Matrix?): RectF? {
+        if (toView == null) return null
+        val pts = floatArrayOf(q.topLeft.x.toFloat(), q.topLeft.y.toFloat(), q.topRight.x.toFloat(), q.topRight.y.toFloat(),
+            q.bottomRight.x.toFloat(), q.bottomRight.y.toFloat(), q.bottomLeft.x.toFloat(), q.bottomLeft.y.toFloat())
+        toView.mapPoints(pts)
+        return RectF(minOf(pts[0], pts[2], pts[4], pts[6]), minOf(pts[1], pts[3], pts[5], pts[7]),
+            maxOf(pts[0], pts[2], pts[4], pts[6]), maxOf(pts[1], pts[3], pts[5], pts[7]))
+    }
+
+    /** Ek geçişlerin bulduklarını kısa süre birlikte tutar ve ML Kit'i beklemeden işler. */
+    private fun publish(got: List<Found>) {
+        val now = System.currentTimeMillis()
+        got.forEach { invHist[it.raw] = it to now }
+        invHist.entries.removeIf { now - it.value.second > 900 }
+        invFound = invHist.values.map { it.first }
+        invAt = now
+        if (invFound.isEmpty() && mode == 2) post { if (isOpen) marks.decay() }
+        if (invFound.isNotEmpty()) post {
+            if (!isOpen) return@post
+            val all = invFound.toMutableList()
+            if (System.currentTimeMillis() - normAt < 600) lastNormal.forEach { f -> if (all.none { it.raw == f.raw }) all += f }
+            handle(all)
+        }
+    }
+
+    /** Görüntüyü olduğu gibi (renk çevirmeden) zxing-cpp ile de okur. ImageProxy kapanmadan önce kopyalanır. */
+    private fun normalPass(p: ImageProxy, sensorToTarget: Matrix?) {
+        val reader = zxN ?: return
+        val now = System.currentTimeMillis()
+        if (now - normLast < 150) return // işlemciyi yormasın, ML Kit yavaşlamasın
+        normLast = now
+        val w = p.width; val h = p.height
+        var bmp = zxNBmp
+        if (bmp == null || bmp.width != w || bmp.height != h) {
+            bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+            zxNBmp = bmp; zxNBuf = ByteArray(bmp.rowBytes * h)
+        }
+        val out = zxNBuf ?: return
+        val rb = bmp!!.rowBytes
+        val plane = p.planes[0]
+        val buf = plane.buffer.duplicate(); buf.rewind()
+        for (y in 0 until h) {
+            buf.position(y * plane.rowStride)
+            buf.get(out, y * rb, minOf(w, buf.remaining())) // Y düzleminde pixelStride her zaman 1'dir
+        }
+        bmp.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(out))
+        val toView = bufferToView(p, sensorToTarget)
+        val target: Bitmap = bmp
+        normBusy.set(true)
+        normExec.execute {
+            try {
+                val got = reader.read(target).mapNotNull { z ->
+                    val raw = z.text
+                    if (raw.isNullOrEmpty() || z.error != null) null else Found(raw, zxFmt(z.format), zxBox(z.position, toView))
+                }
+                if (got.isNotEmpty() && mode != 2) publish(got)
+            } catch (_: Throwable) {
+            } finally { normBusy.set(false) }
+        }
+    }
+
+    /** İki okuyucu aynı kodu baştaki/sondaki ayraç (GS) farkıyla verebilir: ekranda iki kez sayılmasın. */
+    private fun sameKey(raw: String) = raw.removePrefix("]d2").trim { it <= ' ' }
 
     private fun zxFmt(f: BarcodeReader.Format) = when (f) {
         BarcodeReader.Format.EAN_13 -> Barcode.FORMAT_EAN_13
@@ -351,8 +418,9 @@ class Scanner(
         else -> "DataMatrix"
     }
 
-    private fun handle(list: List<Found>) {
+    private fun handle(found: List<Found>) {
         if (!isOpen) return
+        val list = found.distinctBy { sameKey(it.raw) }
         if (list.isEmpty()) { marks.decay(); return }
         if (busy) return
         busy = true
@@ -407,7 +475,7 @@ class Scanner(
         preview.controller = null
         controller = null
         scanner?.close(); scanner = null
-        zx = null; invHist.clear(); expSet = null
+        zx = null; zxN = null; invHist.clear(); expSet = null
         busy = false
         marks.clear()
         visibility = GONE
