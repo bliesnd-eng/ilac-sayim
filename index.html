@@ -969,6 +969,9 @@ async function detect(canvas) {
       const r = (await native.detect(canvas)).map(b => ({ text: b.rawValue, fmt: b.format, pts: (b.cornerPoints || []).map(p => P(p.x, p.y)) }));
       if (invTurn++ % 2 === 0) {
         try { const ri = await nativeInv(canvas); for (const x of ri) if (!r.some(y => y.text === x.text)) r.push(x); } catch (e) {}
+      } else if (wasmOk) {
+        // Noktalı/kaymış püskürtme baskıyı telefonun kendi okuyucusu çözemeyebiliyor: diğer karelerde ikinci okuyucu da bakar.
+        try { const rw = await wasmDecode(canvas); for (const x of rw) if (!r.some(y => clean(y.text) === clean(x.text))) r.push(x); } catch (e) {}
       }
       return r;
     } catch (e) {}
