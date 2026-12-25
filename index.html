@@ -97,7 +97,7 @@ input[type=text],input[type=search],select{-webkit-appearance:none;appearance:no
 .exh span{font-size:14px;font-weight:600}
 .exh.gecti{background:var(--red);color:#fff}.exh.yak{background:#ffd400;color:#111}
 .exd{text-align:right;display:grid;justify-items:end;gap:0}.exd b{font-variant-numeric:tabular-nums}.exd small{color:var(--mut);font-size:13px}
-li.ex.gecti .exd b{color:var(--redk)}
+li.ex.gecti .exd b{color:var(--redk)}#hList li.past{background:rgba(239,68,68,.3);border-left-color:#ef4444}
 .grp{margin:4px 0 10px;border-left:4px solid var(--red);padding-left:10px}
 .gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px}
 .gh .nmb{font-size:16px}.gc{color:var(--mut);font-size:14px;white-space:nowrap}
@@ -477,6 +477,9 @@ const catReady = fetch('ilaclar.json').then(r => r.ok ? r.json() : null).then(j 
 const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
+// Tarihi geçmiş kutular sayıma (items) girmez; yalnızca SKT sekmesinde görünsün diye burada ayrı tutulur.
+const PKEY = 'ilacSayim.gecen.v1';
+let pasts = store.get(PKEY, []);
 const BKEY = 'ilacSayim.batches.v1';
 let batches = store.get(BKEY, []);
 const saveB = () => store.set(BKEY, batches);
@@ -660,13 +663,14 @@ function add(raw, fmt, quietDup) {
     return { st: 'dup', o: items.find(i => i.k === o.k) || o };
   }
   o.t = Date.now();
+  if (expState(o) === 'gecti') return addPast(o);
   o.b = curBatch(true).id;
   seen.add(o.k); items.push(o); dupNote.set(o.k, o.t);
   store.set(KEY, items);
   const ex = expState(o);
   if (ex) {
     flash('exp'); beep(300, 260, 3);
-    msg('exp', (ex === 'gecti' ? 'Son kullanma tarihi geçmiş: ' : 'Son kullanma tarihi yaklaşıyor: ') + expTxt(o.exp), 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : '') + (o.sn ? ' · Seri ' + o.sn : ''));
+    msg('exp', 'Son kullanma tarihi yaklaşıyor: ' + expTxt(o.exp), 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : '') + (o.sn ? ' · Seri ' + o.sn : ''));
     render(); return { st: 'new', o };
   }
   flash('ok'); beep(1250, 110);
@@ -674,6 +678,24 @@ function add(raw, fmt, quietDup) {
   msg(warn ? 'err' : 'ok', 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : ''), warn || plainTxt(o));
   render();
   return { st: 'new', o };
+}
+function keepPast(o) {
+  if (pasts.some(p => p.k === o.k)) return;
+  pasts.push({ k: o.k, gtin: o.gtin, sn: o.sn, exp: o.exp, lot: o.lot, raw: o.raw, t: o.t });
+  store.set(PKEY, pasts);
+}
+/* Tarihi geçmiş kutu: uyarı verilir, sayıma ve dosyaya eklenmez. Kamera aynı kutuyu gördüğü sürece uyarı bir kez çalar. */
+const pastNote = new Map();
+function addPast(o) {
+  const fresh = o.t - (pastNote.get(o.k) || 0) > 2500;
+  pastNote.set(o.k, o.t);
+  if (fresh) {
+    keepPast(o);
+    flash('exp'); beep(300, 260, 3);
+    msg('exp', 'SAYILMADI: son kullanma tarihi geçmiş (' + expTxt(o.exp) + ')', (nameOf(o.gtin) || o.gtin) + (o.sn ? ' · Seri ' + o.sn : ''));
+    renderExp();
+  }
+  return { st: 'past', o, fresh };
 }
 function delBatch(id) {
   const b = batches.find(x => x.id === id); if (!b) return;
@@ -845,29 +867,35 @@ $('#expDays').onchange = e => { set.expDays = +e.target.value; store.set(SKEY, s
 function renderExp() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const days = set.expDays || 90, lim = new Date(today); lim.setDate(lim.getDate() + days);
-  const m = new Map();
-  for (const o of items) {
+  const m = new Map(), out = pasts.filter(p => !seen.has(p.k)), outK = new Set(out);
+  for (const o of items.concat(out)) {
     const d = expDate(o.exp); if (!d) continue;
-    const k = (o.gtin || o.raw) + '|' + o.exp;
-    const e = m.get(k) || { gtin: o.gtin, exp: o.exp, d, n: 0, lots: new Set() };
+    const no = outK.has(o), k = (o.gtin || o.raw) + '|' + o.exp + (no ? '|x' : '');
+    const e = m.get(k) || { gtin: o.gtin, exp: o.exp, d, n: 0, lots: new Set(), no };
     e.n++; if (o.lot) e.lots.add(o.lot); m.set(k, e);
   }
   const all = [...m.values()].sort((a, b) => a.d - b.d);
   const past = all.filter(e => e.d < today), soon = all.filter(e => e.d >= today && e.d <= lim);
   const left = e => { const n = Math.round((e.d - today) / 864e5); return n < 0 ? (-n) + ' gün önce geçti' : n === 0 ? 'bugün son gün' : n + ' gün kaldı'; };
   const li = e => '<li class="ex ' + (e.d < today ? 'gecti' : 'yak') + '"><div>' + nmBtn(e.gtin) + '<div class="meta"><span>' + esc(e.gtin || '') + '</span>' +
-    (e.lots.size ? '<span>Parti ' + esc([...e.lots].join(', ')) + '</span>' : '') + '</div></div>' +
+    (e.lots.size ? '<span>Parti ' + esc([...e.lots].join(', ')) + '</span>' : '') + (e.d < today ? '<span>' + (e.no ? 'Sayılmadı' : 'Sayımda (önceden sayılmış)') + '</span>' : '') + '</div></div>' +
     '<div class="exd"><b>' + esc(expTxt(e.exp)) + '</b><small>' + left(e) + '</small><span class="qty">' + e.n + '</span></div></li>';
   const sec = (t, cls, arr, empty) => '<h3 class="exh ' + cls + '">' + t + ' <span>' + arr.reduce((a, e) => a + e.n, 0) + ' kutu</span></h3>' +
     (arr.length ? '<ul class="list">' + arr.map(li).join('') + '</ul>' : '<p class="empty">' + empty + '</p>');
   const alarm = past.concat(soon).reduce((a, e) => a + e.n, 0);
   $('#tExp').textContent = 'SKT' + (alarm ? ' (' + alarm + ')' : '');
   const noExp = items.filter(o => !o.exp).length;
-  $('#expBody').innerHTML = !items.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
+  $('#expBody').innerHTML = !items.length && !out.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
     sec('Tarihi geçenler', 'gecti', past, 'Tarihi geçmiş ilaç yok.') +
+    (out.length ? '<p class="hint">Tarihi geçmiş kutular okutulunca uyarı verilir; sayıma ve paylaşılan dosyaya eklenmez.</p><button type="button" id="pastClr" class="del">Sayılmayan tarihi geçmişler listesini temizle</button>' : '') +
     sec('Yaklaşanlar (' + $('#expDays').selectedOptions[0].textContent + ')', 'yak', soon, 'Bu süre içinde tarihi dolacak ilaç yok.') +
     (noExp ? '<p class="hint">' + noExp + ' kutunun karekodunda son kullanma tarihi yok (örneğin çizgi barkod).</p>' : '');
 }
+$('#pExp').addEventListener('click', e => {
+  if (!e.target.closest('#pastClr')) return;
+  ask('Liste temizlensin mi?', 'Tarihi geçtiği için sayılmayan ' + pasts.length + ' kutunun listesi bu cihazdan silinecek. Sayım değişmez.', () => { clearPast(); renderExp(); });
+});
+function clearPast() { pasts = []; pastNote.clear(); store.set(PKEY, pasts); }
 $('#pExp').addEventListener('click', e => { const b = e.target.closest('.nmb'); if (b) editName(b.dataset.g); });
 
 /* ---------- okuyucular ---------- */
@@ -963,16 +991,21 @@ function openScr(m) {
 function closeScr() {
   stopCam(); mode = null; scr.hidden = true; document.body.style.overflow = '';
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
-  if (sess.n) msg('ok', sess.n + ' yeni kutu sayıldı', 'Toplam ' + items.length + ' kutu.');
+  sessEnd();
 }
-function hud(inView, newInView, note) {
+function sessEnd() {
+  const np = sess.past ? sess.past.size : 0;
+  if (np) msg('exp', np + ' tarihi geçmiş kutu sayılmadı', (sess.n ? sess.n + ' yeni kutu sayıldı. ' : '') + 'Toplam ' + items.length + ' kutu. Tarihi geçenler SKT sekmesinde.');
+  else if (sess.n) msg('ok', sess.n + ' yeni kutu sayıldı', 'Toplam ' + items.length + ' kutu.');
+}
+function hud(inView, newInView, note, past) {
   $('#hNew').textContent = sess.n;
   $('#hTot').textContent = items.length;
-  $('#hSee').textContent = note || (inView ? 'Ekranda ' + inView + ' karekod: ' + newInView + ' yeni, ' + (inView - newInView) + ' önceden sayılmış' : 'Karekodları ekrana sığdırın. Birden fazla kutu aynı anda okunur.');
+  $('#hSee').textContent = note || (inView ? 'Ekranda ' + inView + ' karekod: ' + newInView + ' yeni, ' + (inView - newInView - (past || 0)) + ' önceden sayılmış' + (past ? ', ' + past + ' tarihi geçmiş (sayılmadı)' : '') : 'Karekodları ekrana sığdırın. Birden fazla kutu aynı anda okunur.');
 }
 function drawList() {
   $('#hList').innerHTML = sess.list.slice(0, 40).map(o =>
-    '<li>' + (nameOf(o.gtin) ? '<span>' + esc(nameOf(o.gtin)) + '</span>' : '') + '<b>' + esc(plainTxt(o)) + '</b><span>' +
+    '<li' + (o.st === 'past' ? ' class="past"' : '') + '>' + (nameOf(o.gtin) ? '<span>' + esc(nameOf(o.gtin)) + '</span>' : '') + '<b>' + esc(plainTxt(o)) + '</b><span>' +
     esc(o.exp ? 'SKT ' + expTxt(o.exp) : '') + '</span></li>').join('');
 }
 function fit(mw, mh, cover) {
@@ -995,7 +1028,7 @@ function drawMarks() {
     const col = m.exp ? '#ef4444' : m.st === 'new' ? '#22c55e' : '#f59e0b';
     octx.lineWidth = 4; octx.strokeStyle = col; octx.fillStyle = m.exp ? 'rgba(239,68,68,.28)' : m.st === 'new' ? 'rgba(34,197,94,.22)' : 'rgba(245,158,11,.18)';
     octx.beginPath(); octx.roundRect ? octx.roundRect(x0, y0, x1 - x0, y1 - y0, 8) : octx.rect(x0, y0, x1 - x0, y1 - y0); octx.fill(); octx.stroke();
-    const lab = (m.st === 'new' ? '✓ Sayıldı' : 'Zaten sayılmış') + (m.exp === 'gecti' ? ' · SKT geçmiş' : m.exp === 'yakin' ? ' · SKT yakın' : '');
+    const lab = (m.st === 'new' ? '✓ Sayıldı' : m.st === 'past' ? 'SAYILMADI' : 'Zaten sayılmış') + (m.exp === 'gecti' ? ' · SKT geçmiş' : m.exp === 'yakin' ? ' · SKT yakın' : '');
     octx.font = '600 13px "Hanken Grotesk",system-ui,sans-serif';
     const tw = octx.measureText(lab).width + 12, ly = y0 - 24 < 0 ? y1 + 2 : y0 - 24;
     octx.fillStyle = col; octx.fillRect(x0, ly, tw, 22);
@@ -1013,6 +1046,13 @@ function process(res, quietDup) {
     // aynı kutu bu oturumda az önce yeni sayıldıysa yeşil kalsın
     if (mode === 'cam' && st.st === 'dup' && sess.keys && sess.keys.get(st.o.k) > now - 4000) mk.st = 'new';
     seenNow.set(st.o.k, mk);
+    if (st.fresh) {
+      // Listede uyarı satırı (Android ekranı da bu listeyi gösterir)
+      (sess.past = sess.past || new Set()).add(st.o.k);
+      sess.list = sess.list.filter(x => x.pk !== st.o.k);
+      sess.list.unshift({ st: 'past', pk: st.o.k, type: 'uyari', raw: 'SAYILMADI, tarihi geçmiş (' + expTxt(st.o.exp) + '): ' + (nameOf(st.o.gtin) || st.o.gtin) + (st.o.sn ? ' · Seri ' + st.o.sn : '') });
+      mk.fresh = true;
+    }
     if (st.st === 'new') { sess.n++; sess.list.unshift(st.o); (sess.keys = sess.keys || new Map()).set(st.o.k, now); }
   }
   return [...seenNow.values()];
@@ -1068,8 +1108,8 @@ async function tick() {
     const ms = process(res, true), now = Date.now();
     const keep = marks.filter(m => now - m.t < 700 && !ms.some(x => x.k === m.k));
     marks = ms.concat(keep);
-    hud(ms.length, ms.filter(m => m.st === 'new').length);
-    if (ms.some(m => m.st === 'new')) drawList();
+    hud(ms.length, ms.filter(m => m.st === 'new').length, '', ms.filter(m => m.st === 'past').length);
+    if (ms.some(m => m.st === 'new' || m.fresh)) drawList();
     drawMarks();
   } finally { busy = false; }
 }
@@ -1172,9 +1212,9 @@ function ask(title, txt, yes, yesTxt) {
 }
 $('#aNo').onclick = () => $('#dAsk').close();
 function clearAll(after) {
-  if (!items.length) { msg('', 'Silinecek okuma yok', ''); return; }
-  ask('Tüm okutmalar silinsin mi?', 'Bütün okutmalardaki ' + items.length + ' kutunun kaydı bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce "Paylaş" düğmesiyle paylaşın.', () => {
-    items = []; batches = []; seen.clear(); dupNote.clear(); store.set(KEY, items); saveB(); render();
+  if (!items.length && !pasts.length) { msg('', 'Silinecek okuma yok', ''); return; }
+  ask('Tüm okutmalar silinsin mi?', 'Bütün okutmalardaki ' + items.length + ' kutunun kaydı' + (pasts.length ? ' ve sayılmayan tarihi geçmişler listesi' : '') + ' bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce "Paylaş" düğmesiyle paylaşın.', () => {
+    items = []; batches = []; seen.clear(); dupNote.clear(); clearPast(); store.set(KEY, items); saveB(); render();
     msg('', 'Sayım sıfırlandı', 'Yeni sayıma başlayabilirsiniz.');
     if (after) after();
   });
@@ -1322,7 +1362,7 @@ $('#mergeBtn').onclick = () => $('#mergeIn').click();
 $('#mergeIn').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = '';
   if (!fs.length) return;
-  let nNew = 0, nDup = 0, nBad = 0;
+  let nNew = 0, nDup = 0, nBad = 0, nPast = 0;
   const open = curBatch(false);
   for (const f of fs) {
     const lines = (await f.text()).split(/\r?\n/);
@@ -1333,7 +1373,9 @@ $('#mergeIn').onchange = async e => {
       const o = decode(raw, '');
       if (!o || !o.gtin) { nBad++; continue; }
       if (seen.has(o.k)) { nDup++; continue; }
-      o.t = Date.now(); o.b = b.id; seen.add(o.k); items.push(o); c++;
+      o.t = Date.now();
+      if (expState(o) === 'gecti') { nPast++; keepPast(o); continue; }
+      o.b = b.id; seen.add(o.k); items.push(o); c++;
     }
     if (c) {
       b.n = Math.max(0, ...batches.map(x => x.n)) + 1;
@@ -1342,8 +1384,8 @@ $('#mergeIn').onchange = async e => {
     }
   }
   saveB(); store.set(KEY, items); render();
-  msg(nNew ? 'ok' : 'err', nNew + ' kutu eklendi', fs.length + ' dosya okundu' + (nDup ? ' · ' + nDup + ' kutu zaten sayılmıştı, tekrar sayılmadı' : '') + (nBad ? ' · ' + nBad + ' satır tanınmadı' : ''));
-  toast(nNew + ' kutu eklendi' + (nDup ? ', ' + nDup + ' tekrar atlandı' : ''));
+  msg(nNew ? 'ok' : 'err', nNew + ' kutu eklendi', fs.length + ' dosya okundu' + (nDup ? ' · ' + nDup + ' kutu zaten sayılmıştı, tekrar sayılmadı' : '') + (nPast ? ' · ' + nPast + ' kutunun tarihi geçmiş, sayılmadı' : '') + (nBad ? ' · ' + nBad + ' satır tanınmadı' : ''));
+  toast(nNew + ' kutu eklendi' + (nDup ? ', ' + nDup + ' tekrar atlandı' : '') + (nPast ? ', ' + nPast + ' tarihi geçmiş sayılmadı' : ''));
 };
 
 /* ---------- yedek ---------- */
@@ -1360,7 +1402,7 @@ async function saveText(name, text, type) {
 }
 $('#bkBtn').onclick = async () => {
   if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
-  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
+  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
   const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
   if (r) toast(r);
@@ -1371,7 +1413,7 @@ $('#rsIn').onchange = async e => {
   let d; try { d = JSON.parse(await f.text()); } catch (err) { d = null; }
   if (!d || d.app !== 'ilac-sayim' || !Array.isArray(d.items)) { toast('Bu dosya uygulamanın yedeği değil.'); return; }
   ask('Yedek geri yüklensin mi?', 'Yedekte ' + d.items.length + ' kutu var (' + new Date(d.at).toLocaleString('tr-TR') + '). Bu telefondaki ' + items.length + ' kutuluk kayıt silinip yedekteki kayıt yüklenecek.', () => {
-    store.set(KEY, d.items); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
+    store.set(KEY, d.items); store.set(PKEY, Array.isArray(d.pasts) ? d.pasts : []); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
     if (d.set) store.set(SKEY, d.set);
     if (d.cat && d.cat.d) store.set(CKEY, d.cat);
     location.reload();
