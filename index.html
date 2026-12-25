@@ -375,7 +375,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p>İlaç kutularındaki karekodları kamerayla okur, sayar ve listeyi dosya olarak paylaşmanızı sağlar.</p>
   <ul>
     <li>Resmî bir uygulama değildir. Türkiye İlaç ve Tıbbi Cihaz Kurumu (TİTCK), Sağlık Bakanlığı ya da başka bir kurumla bağlantısı yoktur; İlaç Takip Sistemi'ne bildirim yapmaz.</li>
-    <li>İlaç adları <a href="https://www.titck.gov.tr" target="_blank" rel="noopener">TİTCK</a>'nın yayımladığı SKRS E-Reçete İlaç Listesi'nden alınır<span id="lgCat"></span>. Listede eksik ya da eski kayıt olabilir.</li>
+    <li>İlaç adları <a href="https://www.titck.gov.tr" target="_blank" rel="noopener">TİTCK</a>'nın yayımladığı SKRS E-Reçete ve Ruhsatlı Beşeri Tıbbi Ürünler listelerinden alınır<span id="lgCat"></span>. Listede eksik ya da eski kayıt olabilir.</li>
   </ul>
   <h3>2. Kullanım hakkı ve şifre</h3>
   <p>Uygulamanın kendisi size devredilmez, yalnızca kullanım hakkı verilir. Şifresiz kullanımda ilk açılıştan sonra 7 gün içinde toplam 100 karekod paylaşılabilir. Şifre tek bir cihaza özeldir ve üzerinde yazan tarihe kadar geçerlidir; başkasına devredilemez.</p>
@@ -471,7 +471,9 @@ let names = store.get(NKEY, {});
 const CKEY = 'ilacSayim.cat.v1';
 let cat = {}, catInfo = null, base = {}, baseInfo = null;
 (() => { const c = store.get(CKEY, null); if (c && c.d) { cat = c.d; catInfo = c.info; } })();
-const catReady = fetch('ilaclar.json').then(r => r.ok ? r.json() : null).then(j => {
+// İnternet zayıfsa liste inmeyebilir; adlar boş kalmasın diye birkaç kez yeniden denenir.
+const catGet = n => fetch('ilaclar.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).catch(e => { if (n >= 5) throw e; return new Promise(k => setTimeout(k, 3000 * (n + 1))).then(() => catGet(n + 1)); });
+const catReady = catGet(0).then(j => {
   if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); if (typeof catNote === 'function') catNote(); }
 }).catch(() => {});
 const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
@@ -581,7 +583,11 @@ function decode(rawIn, fmt) {
     o.type = 'kare';
   } else if (/^\d{8,14}$/.test(s)) {
     o.gtin = s.padStart(14, '0'); o.type = 'cizgi';
-  } else o.type = 'diger';
+  } else {
+    o.type = 'diger';
+    // Alanları ayrıştırılamayan karekodda da barkod baştadır: ad bulunabilsin diye alınır, satır ham kalır.
+    if (/^01\d{14}/.test(s) && gtinOk(s.slice(2, 16))) o.gtin = s.slice(2, 16);
+  }
   o.valid = !!o.gtin && gtinOk(o.gtin);
   o.k = o.gtin && o.sn ? o.gtin + '|' + o.sn : o.gtin && o.type === 'cizgi' ? 'L|' + o.gtin : 'R|' + s;
   return o;
