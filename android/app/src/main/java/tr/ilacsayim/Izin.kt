@@ -18,6 +18,8 @@ import java.security.spec.ECPublicKeySpec
  *   "ilac-sayim|Y|ECZACIKODU|YYAA|n-d-p|AÇIK" metnine attığı imzadır.
  * İzin: "Z<başlangıç dakikası, 36 tabanı>.CALISANKODU.ECZACIKODU.YYAA.n-d-p.AÇIK.SERT.IMZA".
  *   IMZA, eczacının gizli anahtarıyla "ilac-sayim|Z|CALISANKODU|başlangıç|AÇIK" imzasıdır.
+ * Süre uzatma: başlangıcı eski iznin bitişi olan yeni bir izindir ([Helpers.extend]); bu yüzden çalışanın telefonu
+ *   başlangıcı en çok d gün ileride olan izni de kabul eder.
  * Eczane adı (isteğe bağlı) ikisinin de sonundadır: ".N<ad, base64url>.<imza>"; imza uygulama sahibinin
  *   "ilac-sayim|N|ECZACIKODU|YYAA|AÇIK|<ad, base64url>" imzasıdır.
  */
@@ -29,7 +31,7 @@ object Izin {
     class Yetki(val text: String, val yymm: String, val limits: String, val devices: Int, val days: Int, val period: Int,
                 val pub: String, val cert: String, val prv: String, val name: String, val nameText: String)
     /** of: izni veren eczanenin adı, yoksa eczacının cihaz kodu. */
-    class Sure(val start: Long, val end: Long, val of: String)
+    class Sure(val start: Long, val end: Long, val days: Int, val of: String)
 
     private fun clean(t: String) = t.filterNot { it.isWhitespace() }
     private fun dash(d: String) = d.substring(0, 4) + "-" + d.substring(4)
@@ -70,7 +72,7 @@ object Izin {
         val ok = dash(g[2]) == device && certOk(dash(g[3]), g[4], g[5], g[7], g[8]) &&
             License.verifyText(publicKey(g[7]), "ilac-sayim|Z|${g[2]}|${g[1]}|${g[7]}", dec(g[9]))
         val start = g[1].toLong(36) * 60_000L
-        if (ok) Sure(start, minOf(start + g[6].toInt() * License.DAY, License.endOf(g[4])),
+        if (ok) Sure(start, minOf(start + g[6].toInt() * License.DAY, License.endOf(g[4])), g[6].toInt(),
             name(dash(g[3]), g[4], g[7], g[10], g[11]).ifEmpty { "Eczacı " + dash(g[3]) }) else null
     } catch (e: Exception) { null }
 

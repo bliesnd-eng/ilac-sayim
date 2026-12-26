@@ -687,6 +687,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun helperOf(): String = lic.helperOf()
         @JavascriptInterface fun helpers(): String = this@MainActivity.helpers.info()
         @JavascriptInterface fun grant(dev: String, name: String): String = this@MainActivity.helpers.grant(dev, name)
+        @JavascriptInterface fun extend(dev: String): String = this@MainActivity.helpers.extend(dev)
         @JavascriptInterface fun deviceCode(): String = lic.deviceCode()
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }
