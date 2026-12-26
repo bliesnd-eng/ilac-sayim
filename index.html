@@ -105,9 +105,6 @@ li.ex.gecti .exd b{color:var(--redk)}#hList li.past{background:rgba(239,68,68,.3
 .gh{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px}
 .gh .nmb{font-size:16px}.gc{color:var(--mut);font-size:14px;white-space:nowrap}
 .grp ul.list li{padding:8px 0}
-.prtot{background:var(--red);color:#fff;border-radius:12px;padding:14px 16px;margin:14px 0 6px;display:grid;gap:2px}
-.prtot b{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.prtot small{opacity:.9}
-.prq{font-size:16px;white-space:nowrap}
 .tabs{overflow-x:auto}#lock{position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;padding:20px}#lock .lk{max-width:420px;width:100%}#lock h2{font-size:30px;margin:0 0 8px;color:var(--redk)}.lkc{background:var(--soft);border-radius:12px;padding:12px 14px}.lkc b{display:block;font-size:30px;letter-spacing:.08em}#lkIn{font-size:22px;letter-spacing:.06em}#lkBtn{width:100%;margin-top:10px}#lkMsg{min-height:1.5em;color:var(--redk)}.oks{margin-top:18px}.pk{display:grid;gap:8px;margin:12px 0}.pk button{text-align:start;width:100%}.pk small{display:block;color:var(--mut);font-weight:400}.bs.cl{color:var(--warn)}
 .tabs .tclr{order:9;margin-left:auto;color:var(--redk);font-size:14px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
@@ -201,17 +198,11 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <button type="button" role="tab" id="tList" aria-selected="true">Okunanlar</button>
     <button type="button" role="tab" id="tSum" aria-selected="false">Özet</button>
     <button type="button" role="tab" id="tExp" aria-selected="false">SKT</button>
-    <button type="button" role="tab" id="tPr" aria-selected="false">Fiyat</button>
   </div>
   <div class="qbox" id="qBox"><input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Okunanlarda ara: ilaç adı, barkod, seri, parti"><button type="button" id="qClr" aria-label="Aramayı temizle" hidden>×</button></div>
   <p class="qinfo" id="qInfo" hidden></p>
   <div id="pList"></div>
   <div id="pSum" hidden></div>
-  <div id="pPr" hidden>
-    <label class="f" for="prScope">Hangi okutmalar</label>
-    <select id="prScope"></select>
-    <div id="prBody"></div>
-  </div>
   <div id="pExp" hidden>
     <label class="f" for="expDays">Yaklaşan sayılsın</label>
     <select id="expDays">
@@ -232,9 +223,6 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <label class="chk"><input type="checkbox" id="lin"> Düz çizgi barkodları (EAN-13) da oku</label>
     <p class="hint">Kapalıyken yalnızca karekod okunur. Aynı kutudaki çizgi barkodun ikinci kez sayılmaması için kapalı tutmanız önerilir. Çizgi barkodda seri no olmadığından her ürün yalnızca bir kez sayılır.</p>
     <label class="chk"><input type="checkbox" id="snd" checked> Okuyunca ses ve titreşim</label>
-    <label class="f" for="namesIn">İlaç adı ve fiyat listesi</label>
-    <input id="namesIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv">
-    <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ilaç adları görünür.</p>
     <label class="f" for="mergeBtn">Diğer telefonlardan gelen dosyalar</label>
     <button type="button" id="mergeBtn">Okutma dosyası ekle (.txt)</button>
     <input id="mergeIn" type="file" accept=".txt,text/plain" multiple hidden>
@@ -355,7 +343,6 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p>Uygulama sahibi bu bilgileri satmaz ve reklam için kullanmaz. Uygulama aşağıdaki hizmetlerle çalışır; bunların sunucuları yurt dışında olabilir:</p>
   <ul>
     <li><b>GitHub:</b> Site, ilaç listesi ve Android güncellemeleri buradan gelir. GitHub, bağlanan cihazın IP adresini güvenlik için kaydeder.</li>
-    <li><b>cdnjs (Cloudflare):</b> Yalnızca Ayarlar'dan Excel listesi yüklerseniz Excel okuyucu buradan indirilir. Bu sırada IP adresiniz ulaşır; Excel dosyanız gönderilmez.</li>
     <li><b>Google ML Kit (Android):</b> Karekodu telefonda okur. Google'a cihaz modeli, Android ve uygulama sürümü, kuruluma özel bir kimlik, performans ve hata bilgisi gönderebilir.</li>
     <li><b>Google Block Store (Android):</b> Deneme başlangıcı, paylaşılan karekodların kısa özetleri ile verilen izinlerin cihaz kodu, tarihi ve uzatılıp uzatılmadığı saklanır; çalışan adı saklanmaz. Google yedeklemesi açıksa uygulama silinse de geri gelebilir.</li>
     <li><b>WhatsApp:</b> Yalnızca siz iletişim ya da gönderme düğmesine basıp mesajı yollarsanız.</li>
@@ -401,7 +388,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
 </div>
   <h2>Künye ve iletişim</h2>
   <p><b>Eczane İlaç Sayım</b><br>Hazırlayan ve sunan: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
-  <p class="hint">Son güncelleme: 24 Aralık 2026</p>
+  <p class="hint">Son güncelleme: 26 Aralık 2026</p>
 </div></div>
 
 <dialog id="dPick"><div class="dlg">
@@ -469,13 +456,11 @@ const store = {
 };
 let items = store.get(KEY, []);
 let names = store.get(NKEY, {});
-const CKEY = 'ilacSayim.cat.v1';
-let cat = {}, catInfo = null, base = {}, baseInfo = null;
-(() => { const c = store.get(CKEY, null); if (c && c.d) { cat = c.d; catInfo = c.info; } })();
+let base = {}, baseInfo = null;
 // İnternet zayıfsa liste inmeyebilir; adlar boş kalmasın diye birkaç kez yeniden denenir.
 const catGet = n => fetch('ilaclar.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).catch(e => { if (n >= 5) throw e; return new Promise(k => setTimeout(k, 3000 * (n + 1))).then(() => catGet(n + 1)); });
 const catReady = catGet(0).then(j => {
-  if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); if (typeof catNote === 'function') catNote(); }
+  if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); }
 }).catch(() => {});
 const set = Object.assign({ lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
@@ -608,9 +593,7 @@ function expState(o) {
   const lim = new Date(t); lim.setDate(lim.getDate() + (set.expDays || 90));
   return d <= lim ? 'yakin' : '';
 }
-function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || (cat[g] && cat[g][0]) || (base[g] && base[g][0]) || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
-function priceOf(g) { const c = g && cat[g]; return c && typeof c[1] === 'number' && c[1] > 0 ? c[1] : null; }
-const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' TL';
+function nameOf(g) { const n = g ? names[g] || names[g.replace(/^0/, '')] || (base[g] && base[g][0]) || '' : ''; return n ? n.toLocaleUpperCase('tr-TR') : ''; }
 function plainTxt(o) {
   if (o.type !== 'kare') return o.gtin && o.type === 'cizgi' ? o.raw : o.raw.split(GS).join('');
   return '01' + o.gtin + (o.sn ? '21' + o.sn : '') + (o.exp ? '17' + o.exp : '') + (o.lot ? '10' + o.lot : '');
@@ -747,9 +730,7 @@ function qHit(o, ws) {
   return ws.every(w => h.includes(w));
 }
 function bNo(id) { const b = batches.find(x => x.id === id); return b ? b.n : '?'; }
-function prTabSync() { const has = Object.values(cat).some(x => x && x[1] > 0); $('#tPr').hidden = !has; if (!has && !$('#pPr').hidden) tab('l'); }
 function render() {
-  prTabSync();
   try { oldUi(); } catch (e) {}
   const qw = qWords(), qOn = qw.length > 0;
   const qItems = qOn ? items.filter(o => qHit(o, qw)) : items, qSet = qOn ? new Set(qItems) : null;
@@ -810,7 +791,6 @@ function render() {
       (gs.length > 1 && nms.size === 1 ? ' (aynı ilaç, barkodu değişmiş)' : nms.size > 1 ? ' · ' + nms.size + ' farklı ilaç' : '') : 'Sonuç yok';
   }
   if (typeof renderExp === 'function') renderExp();
-  if (typeof renderPr === 'function') renderPr();
 }
 function editName(g) {
   $('#nmGtin').textContent = 'Barkod: ' + g;
@@ -818,9 +798,8 @@ function editName(g) {
   $('#dName').showModal(); $('#nmIn').focus();
   $('#nmSave').onclick = () => {
     const v = $('#nmIn').value.trim();
-    if (v && v.toLocaleUpperCase('tr-TR') !== ((cat[g] && cat[g][0]) || (base[g] && base[g][0]) || '').toLocaleUpperCase('tr-TR')) names[g] = v.toLocaleUpperCase('tr-TR'); else if (!v || names[g]) delete names[g];
-    if (typeof renderPr === 'function') renderPr();
-    store.set(NKEY, names); namesInfo(); render(); if (typeof drawList === 'function') drawList();
+    if (v && v.toLocaleUpperCase('tr-TR') !== ((base[g] && base[g][0]) || '').toLocaleUpperCase('tr-TR')) names[g] = v.toLocaleUpperCase('tr-TR'); else if (!v || names[g]) delete names[g];
+    store.set(NKEY, names); render(); if (typeof drawList === 'function') drawList();
     $('#dName').close();
   };
 }
@@ -837,7 +816,7 @@ $('#pList').addEventListener('click', e => {
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
 function tab(w) {
-  [['List', 'l'], ['Sum', 's'], ['Exp', 'e'], ['Pr', 'p']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
+  [['List', 'l'], ['Sum', 's'], ['Exp', 'e']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
   const qs = w === 'l' || w === 's';
   $('#qBox').hidden = !qs; $('#qInfo').hidden = !qs || !qWords().length;
 }
@@ -848,22 +827,6 @@ $('#qClr').onclick = () => { $('#q').value = ''; render(); };
 $('#tList').onclick = () => tab('l');
 $('#tSum').onclick = () => tab('s');
 $('#tExp').onclick = () => tab('e');
-$('#tPr').onclick = () => tab('p');
-$('#prScope').onchange = () => renderPr();
-$('#pPr').addEventListener('click', e => { const b = e.target.closest('.nmb'); if (b) editName(b.dataset.g); });
-function renderPr() {
-  const sel = $('#prScope'), cur = sel.value;
-  sel.innerHTML = '<option value="all">Tüm okutmalar</option>' + batches.slice().reverse().map(b => '<option value="' + b.id + '">Okutma ' + b.n + (b.sharedAt ? '' : ' (devam ediyor)') + '</option>').join('');
-  sel.value = [...sel.options].some(o => o.value === cur) ? cur : 'all';
-  const list = sel.value === 'all' ? items : bItems(+sel.value);
-  const gs = grouped(list).map(([g, arr]) => ({ g, n: arr.length, p: priceOf(g) })).sort((a, b) => (b.p || 0) * b.n - (a.p || 0) * a.n);
-  const tot = gs.reduce((a, e) => a + (e.p ? e.p * e.n : 0), 0);
-  const miss = gs.filter(e => !e.p).reduce((a, e) => a + e.n, 0);
-  $('#prBody').innerHTML = !list.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
-    '<div class="prtot"><span>Toplam tutar</span><b>' + tl(tot) + '</b><small>' + list.length + ' kutu, ' + gs.length + ' çeşit' + (miss ? ' · ' + miss + ' kutunun fiyatı bilinmiyor' : '') + '</small></div>' +
-    '<ul class="list">' + gs.map(e => '<li><div>' + nmBtn(e.g) + '<div class="meta"><span>' + e.n + ' kutu × ' + (e.p ? tl(e.p) : 'fiyat yok') + '</span></div></div><div class="qty prq">' + (e.p ? tl(e.p * e.n) : '—') + '</div></li>').join('') + '</ul>' +
-    '<p class="hint">' + (catInfo && Object.values(cat).some(x => x[1] > 0) ? 'Fiyatlar: ' + esc(catInfo.src || '') + (catInfo.date ? ' (' + esc(catInfo.date) + ')' : '') + '. ' : '') + 'Fiyatlar, Ayarlar bölümünden yüklediğiniz Excel listesinden gelir.</p>';
-}
 $('#expDays').value = String(set.expDays || 90);
 $('#expDays').onchange = e => { set.expDays = +e.target.value; store.set(SKEY, set); renderExp(); };
 function renderExp() {
@@ -1130,84 +1093,6 @@ $('#lin').onchange = e => { set.lin = e.target.checked; saveSet(); };
 $('#snd').onchange = e => { set.snd = e.target.checked; saveSet(); };
 $('#who').value = set.who || '';
 $('#who').onchange = e => { set.who = e.target.value.trim(); saveSet(); };
-function namesInfo() { catNote(); }
-namesInfo();
-function loadXlsx() {
-  return window.XLSX ? Promise.resolve() : new Promise((ok, no) => {
-    const sc = document.createElement('script');
-    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-    sc.onload = ok; sc.onerror = no; document.head.appendChild(sc);
-  });
-}
-function rowName(cells) {
-  const g = cells.map(c => String(c ?? '').trim()).find(c => /^\d{13,14}$/.test(c));
-  if (!g) return null;
-  const nm = cells.map(c => String(c ?? '').replace(/^"|"$/g, '').trim())
-    .filter(c => c && c !== g && /[A-Za-zÇĞİÖŞÜçğıöşü]/.test(c) && c.length > 2)
-    .sort((x, y) => y.length - x.length)[0];
-  return nm ? [g.padStart(14, '0'), nm] : null;
-}
-function num(v) {
-  if (typeof v === 'number') return v;
-  let t = String(v ?? '').replace(/[^\d.,-]/g, '');
-  if (!t) return null;
-  if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
-  else if (t.includes(',')) t = t.replace(',', '.');
-  const n = parseFloat(t); return isFinite(n) ? n : null;
-}
-function parseCatalog(rows) {
-  let hi = -1, cb = -1, cn = -1, cp = -1;
-  for (let i = 0; i < Math.min(rows.length, 40); i++) {
-    const r = (rows[i] || []).map(c => String(c ?? '').toLocaleUpperCase('tr-TR'));
-    const b = r.findIndex(c => /BARKOD/.test(c));
-    if (b < 0) continue;
-    hi = i; cb = b;
-    cn = r.findIndex(c => /(İLAÇ|ÜRÜN|PREPARAT).*(AD|İSM)|^ADI?$/.test(c));
-    cp = r.findIndex(c => /PERAKENDE|PSF/.test(c));
-    if (cp < 0) cp = r.findIndex(c => /FİYAT/.test(c) && !/DEPO|İMALAT|KAMU|EURO|AVRO|BİRİM|ESKİ/.test(c));
-    break;
-  }
-  const d = {};
-  rows.forEach((r, i) => {
-    if (!r || i <= hi) return;
-    let g = hi >= 0 ? String(r[cb] ?? '').replace(/\D/g, '') : '', n = hi >= 0 && cn >= 0 ? String(r[cn] ?? '').trim() : '', p = hi >= 0 && cp >= 0 ? num(r[cp]) : null;
-    if (!/^\d{8,14}$/.test(g)) { const x = rowName(r); if (!x) return; g = x[0]; n = n || x[1]; }
-    if (!n) { const x = rowName(r); n = x ? x[1] : ''; }
-    g = g.padStart(14, '0');
-    if (!d[g] && (n || p)) d[g] = [n, p];
-  });
-  return d;
-}
-function catNote() {
-  const n = Object.keys(cat).length;
-  const bn = Object.keys(base).length;
-  $('#namesInfo').textContent = (bn ? 'Hazır ad listesi: ' + bn.toLocaleString('tr-TR') + ' ilaç' + (baseInfo ? ' (' + (baseInfo.src || '') + (baseInfo.date ? ', ' + baseInfo.date : '') + ')' : '') + '. ' : '') + (n ? 'Yüklediğiniz liste: ' + n + ' ilaç' + (catInfo && catInfo.src ? ' (' + catInfo.src + (catInfo.date ? ', ' + catInfo.date : '') + ')' : '') + '.' : 'Fiyat içeren bir Excel listesi (barkod, ad, fiyat sütunlu) seçerseniz fiyatlar da görünür.');
-}
-$('#namesIn').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  e.target.value = '';
-  let d = {};
-  try {
-    let rows;
-    if (/\.xlsx?$/i.test(f.name)) {
-      toast('Excel dosyası okunuyor…');
-      await loadXlsx();
-      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      rows = [];
-      wb.SheetNames.forEach(n => rows.push(...XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true })));
-    } else {
-      rows = (await f.text()).split(/\r?\n/).map(l => l.split(/[;\t|]/));
-    }
-    d = parseCatalog(rows);
-  } catch (err) { toast('Dosya okunamadı. İnternet bağlantısını ya da dosya biçimini kontrol edin.'); return; }
-  const n = Object.keys(d).length;
-  if (!n) { toast('Dosyada barkod bulunamadı'); return; }
-  const withP = Object.values(d).filter(x => x[1]).length;
-  cat = d; catInfo = { src: f.name, date: new Date().toLocaleDateString('tr-TR') };
-  store.set(CKEY, { d: cat, info: catInfo });
-  catNote(); render(); drawList();
-  toast(n + ' ilaç yüklendi' + (withP ? ', ' + withP + ' tanesinin fiyatı var' : ', fiyat sütunu bulunamadı'));
-};
 $('#undoBtn').onclick = () => { if (items.length) removeAt(items.length - 1); };
 function ask(title, txt, yes, yesTxt) {
   $('#aTitle').textContent = title; $('#aTxt').textContent = txt; $('#aYes').textContent = yesTxt || 'Evet, sil';
@@ -1398,7 +1283,7 @@ async function saveText(name, text, type) {
 }
 $('#bkBtn').onclick = async () => {
   if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
-  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set, cat: Object.keys(cat).length ? { d: cat, info: catInfo } : null };
+  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set };
   const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
   if (r) toast(r);
@@ -1411,7 +1296,6 @@ $('#rsIn').onchange = async e => {
   ask('Yedek geri yüklensin mi?', 'Yedekte ' + d.items.length + ' kutu var (' + new Date(d.at).toLocaleString('tr-TR') + '). Bu telefondaki ' + items.length + ' kutuluk kayıt silinip yedekteki kayıt yüklenecek.', () => {
     store.set(KEY, d.items); store.set(PKEY, Array.isArray(d.pasts) ? d.pasts : []); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
     if (d.set) store.set(SKEY, d.set);
-    if (d.cat && d.cat.d) store.set(CKEY, d.cat);
     location.reload();
   }, 'Evet, geri yükle');
 };
@@ -1717,7 +1601,8 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 // Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
 const NEWS = [
   { n: 4, d: '26 Aralık 2026', l: [
-    'Ayarlar\'dan "Dosya biçimi" seçimi kaldırıldı. Paylaşılan dosya her zaman sistem şablonunda hazırlanır.'] },
+    'Ayarlar\'dan "Dosya biçimi" seçimi kaldırıldı. Paylaşılan dosya her zaman sistem şablonunda hazırlanır.',
+    'Ayarlar\'dan ilaç adı ve fiyat listesi yükleme kaldırıldı. İlaç adları uygulamayla hazır gelir, listeyi biz güncelleriz.'] },
   { n: 3, d: '26 Aralık 2026', l: [
     'Ayarlar ekranı sadeleşti: açıklamalar artık başlığın yanındaki "i" simgesine dokununca görünür.'] },
   { n: 2, d: '26 Aralık 2026', l: [
