@@ -85,6 +85,9 @@ h1 i{display:inline-grid;place-items:center;width:30px;height:30px;background:#f
 label.f{display:block;margin-top:14px;font-weight:600;font-size:14px}
 input[type=text],input[type=search],select{-webkit-appearance:none;appearance:none;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px;margin-top:6px}
 .hint{color:var(--mut);font-size:13px;margin:4px 0 0}
+.ih{display:flex;align-items:center;gap:2px;margin-top:8px}.ih>label.f,.ih>.chk{margin-top:0}.ih+.hint+input,.ih+.hint+select,.ih+.hint+.row{margin-top:0}.chk input{flex:none}
+.ib{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;display:grid;place-items:center;color:var(--mut)}.ib span{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid currentColor;font:italic 700 15px/1 Georgia,serif;padding-top:1px}.ib[aria-expanded=true]{color:var(--redk)}
+.ih+.hint{background:var(--soft);color:var(--ink);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:14px}
 .tabs{display:flex;gap:6px;margin:22px 0 6px;border-bottom:1px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 10px;color:var(--mut)}
 .bt{border-bottom:1px solid var(--line)}
@@ -241,7 +244,6 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <label class="f" for="namesIn">İlaç adı ve fiyat listesi</label>
     <input id="namesIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv">
     <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ve dosyada ilaç adları görünür.</p>
-    <p class="hint" id="licInfo"></p>
     <label class="f" for="mergeBtn">Diğer telefonlardan gelen dosyalar</label>
     <button type="button" id="mergeBtn">Okutma dosyası ekle (.txt)</button>
     <input id="mergeIn" type="file" accept=".txt,text/plain" multiple hidden>
@@ -251,6 +253,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <input id="rsIn" type="file" accept=".json,application/json" hidden>
     <p class="hint">Yedek dosyası bütün okutmaları, ilaç adlarını ve ayarları içerir. Geri yüklenince bu telefondaki okutmaların yerine geçer.</p>
     <div class="row"><button type="button" id="undoBtn">Son okumayı geri al</button><button type="button" id="clrBtn">Tüm sayımı sil</button></div>
+    <p class="hint" id="licInfo" style="margin-top:14px"></p>
     <h3 class="yh">Yardım</h3>
     <div class="yl">
       <a id="yAl" href="https://wa.me/bliestz" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h3v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h4v1h-7v2h6a3 3 0 0 0 3-3v-9a9 9 0 0 0-9-9z"/></svg><span>Yardım Al<small>WhatsApp'tan yazın</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></a>
@@ -1736,6 +1739,8 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 // Kullanıcının göreceği her değişiklikte EN ÜSTE yeni kayıt ekle: n bir artar, maddeler kısa ve sade Türkçe olur.
 // Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
 const NEWS = [
+  { n: 3, d: '26 Aralık 2026', l: [
+    'Ayarlar ekranı sadeleşti: açıklamalar artık başlığın yanındaki "i" simgesine dokununca görünür.'] },
   { n: 2, d: '26 Aralık 2026', l: [
     'Eczacı, çalışanına verdiği süreyi bir kez, hak harcamadan uzatabilir: Çalışanlar ekranında "Süreyi uzat". Android uygulamasında önce yeni sürümü yükleyin.'] },
   { n: 1, d: '26 Aralık 2026', l: [
@@ -1942,6 +1947,24 @@ lgHash(); addEventListener('hashchange', lgHash);
 $('#yAl').onclick = e => { const c = devCode(); e.currentTarget.href = 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için yardım istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); };
 // Yalnızca en üstteki sayfa kapansın, altındaki Ayarlar açık kalsın
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (closeLegal() || closeNews())) e.stopImmediatePropagation(); }, true);
+/* ---------- Ayarlar'daki açıklamalar başlığın yanındaki "i" düğmesiyle açılır ---------- */
+// Ayarlar her açıldığında da çalışır: APK eklentisi kendi ayarını (SKT uyarısı) bu betikten sonra ekler.
+// #licInfo açıklama değil şifre durumu olduğu için hep görünür kalır.
+function infoHints(det) {
+  det.querySelectorAll('p.hint:not(#licInfo)').forEach((h, i) => {
+    if (h.dataset.i) { h.hidden = true; h.previousElementSibling.lastChild.setAttribute('aria-expanded', 'false'); return; }
+    let l = h.previousElementSibling;
+    while (l && l.tagName !== 'LABEL') l = l.previousElementSibling;
+    if (!l) return;
+    h.dataset.i = 1; h.hidden = true; h.id = h.id || 'hint-' + (l.htmlFor || i);
+    const w = document.createElement('div'), b = document.createElement('button');
+    w.className = 'ih'; b.className = 'ib'; b.type = 'button'; b.innerHTML = '<span aria-hidden="true">i</span>';
+    b.setAttribute('aria-label', l.textContent.trim() + ': açıklama');
+    b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', h.id);
+    b.onclick = () => { h.hidden = !h.hidden; b.setAttribute('aria-expanded', String(!h.hidden)); };
+    l.replaceWith(w); w.append(l, b); w.after(h);
+  });
+}
 /* ---------- Üstte Ayarlar ve İletişim düğmeleri (sitede ve APK'da aynı; APK'nın eski eklentisi #setTop varsa kendi düğmesini eklemez) ---------- */
 try {
   const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
@@ -1978,6 +2001,7 @@ try {
     b.onclick = () => {
       det.replaceWith(ph); ov.querySelector('#setBody').appendChild(det);
       det.open = true; det.style.display = ''; if (sm) sm.style.display = 'none';
+      infoHints(det);
       ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
     };
     ov.querySelector('#setClose').onclick = closeSet;
