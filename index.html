@@ -229,21 +229,12 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <label class="f" for="who">Sayımı yapan kişi</label>
     <input id="who" type="text" autocomplete="off" maxlength="30" placeholder="Örneğin Ahmet">
     <p class="hint">Bu telefondan paylaşılan dosyaların adına yazılır (okutma-1_Ahmet_….txt). Böylece birkaç kişinin dosyaları karışmaz. Her telefonun sayımı yalnızca o telefonda tutulur.</p>
-    <label class="f" for="fmt">Dosya biçimi</label>
-    <select id="fmt">
-      <option value="duz">Sistem şablonu: 0108…21…17…10… (her kutu bir satır)</option>
-      <option value="isim">İlaç adıyla: İLAÇ ADI : 0108…21…17…10…</option>
-      <option value="gs1">Kutudaki gibi: (01)…(21)…(17)…(10)… (her kutu bir satır)</option>
-      <option value="tab">Ayrıştırılmış: Barkod; Seri no; SKT; Parti (her kutu bir satır)</option>
-      <option value="raw">Ham karekod metni (her kutu bir satır)</option>
-      <option value="sum">Özet: Barkod; İlaç adı; Adet</option>
-    </select>
     <label class="chk"><input type="checkbox" id="lin"> Düz çizgi barkodları (EAN-13) da oku</label>
     <p class="hint">Kapalıyken yalnızca karekod okunur. Aynı kutudaki çizgi barkodun ikinci kez sayılmaması için kapalı tutmanız önerilir. Çizgi barkodda seri no olmadığından her ürün yalnızca bir kez sayılır.</p>
     <label class="chk"><input type="checkbox" id="snd" checked> Okuyunca ses ve titreşim</label>
     <label class="f" for="namesIn">İlaç adı ve fiyat listesi</label>
     <input id="namesIn" type="file" accept=".txt,.csv,.xlsx,.xls,text/plain,text/csv">
-    <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ve dosyada ilaç adları görünür.</p>
+    <p class="hint" id="namesInfo">Her satırda barkod ve ilaç adı olan bir Excel (.xlsx), .csv ya da .txt dosyası seçerseniz (örneğin TİTCK ilaç fiyat listesi) listede ilaç adları görünür.</p>
     <label class="f" for="mergeBtn">Diğer telefonlardan gelen dosyalar</label>
     <button type="button" id="mergeBtn">Okutma dosyası ekle (.txt)</button>
     <input id="mergeIn" type="file" accept=".txt,text/plain" multiple hidden>
@@ -486,7 +477,7 @@ const catGet = n => fetch('ilaclar.json').then(r => r.ok ? r.json() : Promise.re
 const catReady = catGet(0).then(j => {
   if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); if (typeof catNote === 'function') catNote(); }
 }).catch(() => {});
-const set = Object.assign({ fmt: 'duz', lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
+const set = Object.assign({ lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
 const seen = new Set(items.map(i => i.k));
 // Tarihi geçmiş kutular sayıma (items) girmez; yalnızca SKT sekmesinde görünsün diye burada ayrı tutulur.
@@ -623,11 +614,6 @@ const tl = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFra
 function plainTxt(o) {
   if (o.type !== 'kare') return o.gtin && o.type === 'cizgi' ? o.raw : o.raw.split(GS).join('');
   return '01' + o.gtin + (o.sn ? '21' + o.sn : '') + (o.exp ? '17' + o.exp : '') + (o.lot ? '10' + o.lot : '');
-}
-function lineTxt(o) { const n = nameOf(o.gtin); return (n ? n + ' : ' : '') + plainTxt(o); }
-function gs1Txt(o) {
-  if (o.type !== 'kare') return o.gtin ? '(01)' + o.gtin : o.raw;
-  return '(01)' + o.gtin + (o.sn ? '(21)' + o.sn : '') + (o.exp ? '(17)' + o.exp : '') + (o.lot ? '(10)' + o.lot : '');
 }
 
 /* ---------- geri bildirim ---------- */
@@ -1138,9 +1124,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && mode) clos
 new ResizeObserver(() => { if (mode) drawMarks(); }).observe(ov);
 
 /* ---------- ayarlar ---------- */
-$('#fmt').value = set.fmt; $('#lin').checked = set.lin; $('#snd').checked = set.snd;
+$('#lin').checked = set.lin; $('#snd').checked = set.snd;
 const saveSet = () => store.set(SKEY, set);
-$('#fmt').onchange = e => { set.fmt = e.target.value; saveSet(); };
 $('#lin').onchange = e => { set.lin = e.target.checked; saveSet(); };
 $('#snd').onchange = e => { set.snd = e.target.checked; saveSet(); };
 $('#who').value = set.who || '';
@@ -1245,16 +1230,8 @@ $('#newBtn').onclick = () => clearAll(() => $('#dDone').close());
 /* ---------- Paylaş: dosya oluştur, paylaş ---------- */
 const pad = n => String(n).padStart(2, '0');
 function stamp(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()); }
-function buildText(items) {
-  const hasNames = Object.keys(names).length > 0;
-  if (set.fmt === 'sum') return ['Barkod;İlaç adı;Adet', ...groups(items).map(e => [e.gtin || e.g, nameOf(e.gtin), e.n].join(';'))].join('\r\n') + '\r\n';
-  if (set.fmt === 'duz') return items.map(plainTxt).join('\r\n') + '\r\n';
-  if (set.fmt === 'isim') return items.map(lineTxt).join('\r\n') + '\r\n';
-  if (set.fmt === 'gs1') return items.map(gs1Txt).join('\r\n') + '\r\n';
-  if (set.fmt === 'raw') return items.map(o => o.raw.split(GS).join('<GS>')).join('\r\n') + '\r\n';
-  const head = ['Barkod', 'Seri no', 'SKT', 'Parti'].concat(hasNames ? ['İlaç adı'] : []).join(';');
-  return [head, ...items.map(o => [o.gtin || o.raw, o.sn || '', expTxt(o.exp), o.lot || ''].concat(hasNames ? [nameOf(o.gtin)] : []).join(';'))].join('\r\n') + '\r\n';
-}
+// Dosya her zaman sistem şablonunda: her kutu bir satır, 01…21…17…10…. Eski telefonlarda kayıtlı set.fmt seçimine bakılmaz.
+function buildText(items) { return items.map(plainTxt).join('\r\n') + '\r\n'; }
 let file = null, fileTxt = '';
 let dlNs = null;
 if (window.claude && claude.use) claude.use('downloads').then(n => { dlNs = n; }).catch(() => {});
@@ -1739,6 +1716,8 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 // Kullanıcının göreceği her değişiklikte EN ÜSTE yeni kayıt ekle: n bir artar, maddeler kısa ve sade Türkçe olur.
 // Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
 const NEWS = [
+  { n: 4, d: '26 Aralık 2026', l: [
+    'Ayarlar\'dan "Dosya biçimi" seçimi kaldırıldı. Paylaşılan dosya her zaman sistem şablonunda hazırlanır.'] },
   { n: 3, d: '26 Aralık 2026', l: [
     'Ayarlar ekranı sadeleşti: açıklamalar artık başlığın yanındaki "i" simgesine dokununca görünür.'] },
   { n: 2, d: '26 Aralık 2026', l: [
