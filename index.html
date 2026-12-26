@@ -160,6 +160,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #helpTop[hidden]{display:none}#helpPage{position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);overflow-y:auto}#helpPage[hidden],#hpOut[hidden]{display:none}#helpPage .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px}#helpPage .top button{min-height:40px;padding:0 16px;border-radius:10px;border:2px solid #fff;background:none;color:#fff;font-weight:700}#helpPage .wrap{padding-top:16px;padding-bottom:40px;display:grid;gap:12px}#helpPage p{margin:0}#helpPage h3{margin:12px 0 0;font-size:19px}#hpLeft{background:var(--soft);border-radius:12px;padding:12px 14px}#hpDev{text-transform:uppercase;letter-spacing:.08em;font-size:20px}#hpGo{min-height:56px;font-size:18px}#hpErr{color:var(--redk);font-weight:600}#hpErr:empty{display:none}#hpOut{border:2px solid var(--red);border-radius:16px;padding:16px;display:grid;gap:12px;text-align:center}#hpQr{background:#fff;border-radius:10px;padding:4px;width:min(300px,100%);margin:0 auto}#hpQr svg{display:block;width:100%;height:auto}#hpOut a{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:12px;background:#25d366;color:#fff;font-weight:700;text-decoration:none}#hpList{list-style:none;margin:0;padding:0}#hpList li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}#hpList small{display:block;color:var(--mut)}
 #whoAsk{position:fixed;inset:0;z-index:98;background:var(--bg);display:grid;place-items:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}#whoAsk[hidden]{display:none}#whoAsk .lk{max-width:420px;width:100%;display:grid;gap:12px}#whoAsk h2{font-size:28px;margin:0;color:var(--redk)}#whoAsk p{margin:0;color:var(--mut)}#whoAsk input{font-size:20px;min-height:56px}#whoAsk .ok{min-height:56px;font-size:18px}#whoAsk .ok:disabled{opacity:.5}
 #legal{position:fixed;inset:0;z-index:2600;background:var(--bg);color:var(--ink);overflow-y:auto}#legal[hidden]{display:none}#legal .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}#legal .top button{min-height:40px;border:2px solid #fff;background:none;color:#fff}#legal .wrap{padding-top:4px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}#legal h2{font-size:20px;margin:24px 0 8px;color:var(--redk)}#legal h3{font-size:16px;margin:18px 0 4px}#legal p{margin:0 0 10px}#legal ul{margin:0 0 10px;padding-left:20px;display:grid;gap:6px}#legal .ln{min-height:0;padding:0;border:0;background:none;color:var(--redk);font-weight:400;text-decoration:underline}#legal a{color:var(--redk);overflow-wrap:anywhere}
+#news{position:fixed;inset:0;z-index:2400;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}#news[hidden]{display:none}#news .lk{background:var(--bg);color:var(--ink);border-radius:16px;padding:20px;max-width:420px;width:100%;max-height:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.35)}#news h2{font-size:26px;margin:0;color:var(--redk)}#nwB{overflow-y:auto;min-height:0}#nwB h3{font-size:14px;margin:0 0 6px;color:var(--mut)}#nwB ul{margin:0 0 14px;padding-left:20px;display:grid;gap:8px}#news .ok{min-height:56px;font-size:18px;flex:none}
 p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--mut);font-size:13px}.lgL button{min-height:36px;padding:0 4px;border:0;background:none;color:var(--mut);font-size:13px;font-weight:500;text-decoration:underline}
 .yh{margin:26px 0 8px;font-size:14px;color:var(--redk)}.yl{background:var(--soft);border-radius:14px;overflow:hidden}.yl>*{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px;border:0;border-radius:0;background:none;color:var(--ink);font-weight:600;text-align:left;text-decoration:none}.yl>*+*{border-top:1px solid var(--line)}.yl svg{flex:none;color:var(--redk)}.yl .ar{color:var(--mut)}.yl span{flex:1}.yl small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 @keyframes spLogo{to{opacity:1;transform:none}}@keyframes spUp{to{opacity:1;transform:none}}@keyframes spIn{to{opacity:1}}
@@ -253,6 +254,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
     <h3 class="yh">Yardım</h3>
     <div class="yl">
       <a id="yAl" href="https://wa.me/bliestz" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h3v-8H5v-1a7 7 0 0 1 14 0v1h-4v8h4v1h-7v2h6a3 3 0 0 0 3-3v-9a9 9 0 0 0-9-9z"/></svg><span>Yardım Al<small>WhatsApp'tan yazın</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></a>
+      <button type="button" id="nwBtn"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 2l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.200l-6.100 3.400 1.400-6.800L2.200 9.100l6.900-.8z"/></svg><span>Yenilikler<small>Güncellemelerle gelenler</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></button>
       <button type="button" data-lg="gizlilik"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 1 3 5v6c0 5.500 3.800 10.700 9 12 5.200-1.300 9-6.500 9-12V5zm1 16h-2v-6h2zm0-8h-2V7h2z"/></svg><span>Gizlilik Politikası<small>KVKK aydınlatma metni</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></button>
       <button type="button" data-lg="sozlesme"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.500L18.500 9z"/></svg><span>Kullanım Sözleşmesi<small>Koşullar ve kullanım notu</small></span><svg class="ar" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M9.300 6.300 15 12l-5.700 5.700-1.400-1.400L12.200 12 7.900 7.700z"/></svg></button>
     </div>
@@ -285,6 +287,11 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <input id="whoIn" type="text" autocomplete="off" maxlength="30" placeholder="Örneğin Ahmet" enterkeyhint="done">
   <button class="pri ok" id="whoOk" type="button">Sayıma başla</button>
   <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
+</div></div>
+<div id="news" role="dialog" aria-modal="true" aria-labelledby="nwH" hidden><div class="lk">
+  <h2 id="nwH">Yenilikler</h2>
+  <div id="nwB"></div>
+  <button class="pri ok" id="nwOk" type="button">Tamam</button>
 </div></div>
 <div id="helpPage" hidden><div class="top"><b style="font-size:20px">Çalışanlar</b><button type="button" id="hpClose">Kapat</button></div><div class="wrap">
   <p id="hpTx"></p>
@@ -1708,6 +1715,31 @@ function showIntro() {
 try { new MutationObserver(() => { if (!AB && lockOpen && !LIC.valid() && ($('#lock').hidden || !document.querySelector('main').inert)) lockUi(); }).observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['hidden', 'inert', 'style'] }); } catch (e) {}
 $('#inOk').onclick = () => { $('#intro').hidden = true; };
 $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
+/* ---------- Yenilikler: güncellemeden sonra bir kez çıkar, "Tamam" ile kapanır ---------- */
+// Kullanıcının göreceği her değişiklikte EN ÜSTE yeni kayıt ekle: n bir artar, maddeler kısa ve sade Türkçe olur.
+// Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
+const NEWS = [
+  { n: 1, d: '26 Aralık 2026', l: [
+    'Son kullanma tarihi geçmiş kutu okutulunca uyarı çıkar, kutu sayıma eklenmez.',
+    'Android telefonlarda noktalı baskılı karekodlar da okunur.',
+    'Daha çok ilacın adı görünür.',
+    'iPhone\'da kamera yeniden açılınca görüntünün küçülmesi düzeltildi.'] }
+];
+const NWKEY = 'ilacSayim.news.v1';
+function openNews(list) {
+  $('#nwB').innerHTML = list.map(v => '<h3>' + esc(v.d) + '</h3><ul>' + v.l.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('');
+  $('#news').hidden = false; $('#nwB').scrollTop = 0;
+}
+function closeNews() { if ($('#news').hidden) return false; $('#news').hidden = true; store.set(NWKEY, NEWS[0].n); return true; }
+$('#nwOk').onclick = closeNews;
+$('#nwBtn').onclick = () => { openNews(NEWS); $('#nwOk').focus(); };
+(function () {
+  const seen = +store.get(NWKEY, 0) || 0;
+  // Uygulamayı ilk kez açana gösterme: onun için hepsi zaten yeni
+  if (!seen && !set.who && !items.length) { store.set(NWKEY, NEWS[0].n); return; }
+  const list = NEWS.filter(v => v.n > seen);
+  if (list.length) openNews(list);
+})();
 // Her açılışta (animasyon ve bilgilendirmenin arkasında) sayımı yapan kişinin adı sorulur; son yazılan ad hazır gelir
 (function () {
   const w = $('#whoAsk'), i = $('#whoIn'), b = $('#whoOk');
@@ -1720,7 +1752,7 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
     set.who = v; saveSet(); $('#who').value = v; w.hidden = true;
   };
   // Ad boşsa, önündeki ekranlar kapanınca kutuya odaklan
-  if (!i.value) { const t = setInterval(() => { if (w.hidden) return clearInterval(t); if (!document.getElementById('splash') && $('#intro').hidden && $('#lock').hidden) { clearInterval(t); i.focus(); } }, 300); }
+  if (!i.value) { const t = setInterval(() => { if (w.hidden) return clearInterval(t); if (!document.getElementById('splash') && $('#intro').hidden && $('#news').hidden && $('#lock').hidden) { clearInterval(t); i.focus(); } }, 300); }
 })();
 setInterval(lockUi, 60000);
 if (!window.AndroidBridge && LIC.valid() && !LIC.helper && LIC.daysLeft() <= 30) setTimeout(() => toast('Şifrenin süresi ' + LIC.daysLeft() + ' gün sonra doluyor.'), 1500);
@@ -1877,7 +1909,7 @@ const lgHash = () => { const k = location.hash.slice(1); if (!Object.hasOwn(LG, 
 lgHash(); addEventListener('hashchange', lgHash);
 $('#yAl').onclick = e => { const c = devCode(); e.currentTarget.href = 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için yardım istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); };
 // Yalnızca en üstteki sayfa kapansın, altındaki Ayarlar açık kalsın
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && closeLegal()) e.stopImmediatePropagation(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (closeLegal() || closeNews())) e.stopImmediatePropagation(); }, true);
 /* ---------- Üstte Ayarlar ve İletişim düğmeleri (sitede ve APK'da aynı; APK'nın eski eklentisi #setTop varsa kendi düğmesini eklemez) ---------- */
 try {
   const det = $('#who') && $('#who').closest('details'), hw = document.querySelector('header .wrap');
@@ -1917,7 +1949,7 @@ try {
       ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
     };
     ov.querySelector('#setClose').onclick = closeSet;
-    window.__nBack = () => closeLegal() || closeHelp() || closeSet();
+    window.__nBack = () => closeLegal() || closeNews() || closeHelp() || closeSet();
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSet(); });
     det.style.display = 'none';
     const h = document.createElement('button');
