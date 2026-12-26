@@ -54,6 +54,21 @@ class Helpers(private val ctx: Context, private val lic: License) {
         return g.toString()
     }
 
+    /** Süreyi bir kez uzatır (x: 1): eski bitişten başlayan yeni izin. Verildiği tarih (t) değişmez, hak harcanmaz. */
+    @Synchronized fun extend(dev: String): String {
+        fun err(e: String) = JSONObject().put("err", e).toString()
+        val a = lic.authority() ?: return err("yetki")
+        val now = lic.now()
+        val g = list.lastOrNull { it.optString("dev") == dev }
+        if (g == null || g.optInt("x") == 1 || g.optString("code").isEmpty() || g.optLong("t") <= now - a.period * License.DAY) return err("uzat")
+        val t = maxOf(now, g.optLong("e")) / 60_000L * 60_000L
+        val e = minOf(t + a.days * License.DAY, License.endOf(a.yymm))
+        if (e <= maxOf(now, g.optLong("e"))) return err("son")
+        g.put("e", e).put("code", Izin.uret(a, lic.deviceCode(), dev, t)).put("x", 1)
+        save()
+        return g.toString()
+    }
+
     private fun save() {
         p.edit().putString("l", JSONArray(list).toString()).apply()
         backup()
@@ -62,7 +77,7 @@ class Helpers(private val ctx: Context, private val lic: License) {
     /** Block Store kaydı 4 KB ile sınırlı: yalnızca hak hesabına yeten alanlar yedeklenir. */
     private fun backup() {
         try {
-            val a = JSONArray(list.takeLast(KEEP).map { JSONObject().put("dev", it.optString("dev")).put("t", it.optLong("t")) })
+            val a = JSONArray(list.takeLast(KEEP).map { JSONObject().put("dev", it.optString("dev")).put("t", it.optLong("t")).put("x", it.optInt("x")) })
             val c = Blockstore.getClient(ctx)
             val b = StoreBytesData.Builder().setKey(BS_KEY).setBytes((lic.deviceCode() + "|" + a).toByteArray())
             c.isEndToEndEncryptionAvailable()

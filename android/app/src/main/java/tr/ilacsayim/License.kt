@@ -123,7 +123,7 @@ class License(private val ctx: Context) {
     fun tryUnlock(input: String): Int {
         if (Izin.isGrant(input)) {
             val g = Izin.oku(input, deviceCode()) ?: return 1
-            if (g.start > now() + 60 * 60 * 1000L) return 4
+            if (g.start > now() + g.days * DAY + 60 * 60 * 1000L) return 4
             if (g.end <= now()) return 2
             if (g.end > expiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).putString("of", g.of).apply()
             return 0
