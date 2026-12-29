@@ -48,7 +48,9 @@ targets:
   Testler:
     type: bundle.unit-test
     platform: iOS
-    sources: [Testler]
+    sources:
+      - { path: Testler, excludes: [Deneme.storekit] }
+      - { path: Testler/Deneme.storekit, buildPhase: resources }
     dependencies:
       - target: IlacSayim
       - package: ZXingCpp

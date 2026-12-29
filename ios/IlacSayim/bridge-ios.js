@@ -12,6 +12,8 @@
     copy: function (t) { post({ is: 'kopyala', metin: t }); },
     vibrate: function (ms) { post({ is: 'titret', ms: ms }); },
     contact: function () { post({ is: 'iletisim' }); },
+    store: function () { return true; },
+    subscribed: function () { return !D().deneme; },
     renew: function () { post({ is: 'tamSurum' }); },
     isTrial: function () { return !!D().deneme; },
     trialMax: function () { return D().enCok; },

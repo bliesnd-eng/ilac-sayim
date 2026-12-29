@@ -1,0 +1,31 @@
+{
+  "identifier" : "7A1E0C52",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : { "_locale" : "tr", "_storefront" : "TUR" },
+  "subscriptionGroups" : [
+    {
+      "id" : "51C0A001",
+      "localizations" : [],
+      "name" : "Tam",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "1.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "51C0A002",
+          "introductoryOffer" : null,
+          "localizations" : [ { "description" : "Deneme", "displayName" : "Tam", "locale" : "tr" } ],
+          "productID" : "ilac_sayim_tam",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Tam",
+          "subscriptionGroupID" : "51C0A001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : { "major" : 3, "minor" : 0 }
+}

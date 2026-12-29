@@ -1555,7 +1555,7 @@ function lockUi() {
     const li = $('#licInfo');
     if (STORE && li) {
       let sub = false; try { sub = !!AB.subscribed(); } catch (e) {}
-      li.innerHTML = 'Cihaz kodu: ' + esc(devCode()) + (sub ? ' · Tam sürüm açık. ' : tr ? ' · Deneme sürümü. ' : ' ') + (tr || sub ? '<button type="button" class="ln">' + (sub ? 'Aboneliği yönet' : 'Tam sürümü aç') + '</button>' : '');
+      li.innerHTML = (devCode() ? 'Cihaz kodu: ' + esc(devCode()) + ' · ' : '') + (sub ? 'Tam sürüm açık. ' : tr ? 'Deneme sürümü. ' : '') + (tr || sub ? '<button type="button" class="ln">' + (sub ? 'Aboneliği yönet' : 'Tam sürümü aç') + '</button>' : '');
       const b = li.querySelector('button'); if (b) b.onclick = openLock;
     }
     return;
