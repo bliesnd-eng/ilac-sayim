@@ -37,6 +37,9 @@ jobs:
           TEST_RUNNER_RESIM="$RUNNER_TEMP/resim" xcodebuild test -project IlacSayim.xcodeproj -scheme IlacSayim \
             -destination "id=$ID" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*swift|Test (Case|Suite)|\*\*" || true
           exit ${PIPESTATUS[0]}
+      - name: Ekran görüntüleri (geçici)
+        run: |
+          cd "$RUNNER_TEMP/resim"; for f in *.png; do sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out k.jpg >/dev/null; echo "RESIM $f $(base64 -i k.jpg | tr -d '\n')"; done
       - name: Telefon derlemesi (imzasız)
         run: |
           cd ios
