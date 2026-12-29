@@ -131,8 +131,6 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 .chk input{width:22px;height:22px;accent-color:var(--red)}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 .bar .wrap{display:flex;gap:10px;padding:0;flex-wrap:wrap}
-#imza{flex:1 0 100%;text-align:center;font-size:13px;color:var(--mut);margin:0}
-#kilit{position:fixed;inset:0;z-index:9;background:var(--red);color:#fff;display:grid;place-items:center;padding:24px;text-align:center;font-size:18px}
 .bar .pri{flex:1;min-height:54px;font-size:18px}
 dialog{border:0;border-radius:16px;padding:0;width:min(560px,calc(100% - 24px));background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -244,7 +242,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </main>
 
-<div class="bar"><div class="wrap"><button class="pri" id="doneBtn" type="button">Paylaş</button><p id="imza"></p></div></div>
+<div class="bar"><div class="wrap"><button class="pri" id="doneBtn" type="button">Paylaş</button></div></div>
 <div id="toast"><span id="toastTxt"></span><button type="button" id="toastBtn">Geri al</button></div>
 
 <div id="intro" hidden><div class="lk">
@@ -259,7 +257,6 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <a class="btn waL" style="background:#25d366" href="#" target="_blank" rel="noopener">WhatsApp ile iletişime geç</a>
   <button class="pri ok" id="inOk" type="button">Anladım</button>
   <button type="button" id="inPw" style="min-height:52px">Şifrem var</button>
-  <small>Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.</small>
   <p class="lgL"><button type="button" data-lg="gizlilik">Gizlilik Politikası</button> · <button type="button" data-lg="sozlesme">Kullanım Sözleşmesi</button></p>
 </div></div>
 <div id="whoAsk" hidden><div class="lk">
@@ -317,7 +314,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
 <div id="legal" role="dialog" aria-modal="true" aria-labelledby="lgH" hidden><div class="top"><b id="lgH" style="font-size:20px"></b><button type="button" id="lgClose">Kapat</button></div><div class="wrap">
 <div id="lg-gizlilik">
   <h2>KVKK aydınlatma metni</h2>
-  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 10. maddesi uyarınca bilgi vermek içindir; onay istemez. Veri sorumlusu, iletişim bilgileri sayfanın sonunda yazan İsmail Emre SÜRMELİ'dir ("uygulama sahibi").</p>
+  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun 10. maddesi uyarınca bilgi vermek içindir; onay istemez. Veri sorumlusu, adı ve iletişim bilgileri bu sayfanın sonunda yazan uygulama sahibidir.</p>
 
   <h3>Yalnızca bu cihazda duran bilgiler</h3>
   <p>Uygulamanın sayım kayıtlarını toplayan bir sunucusu yoktur. Aşağıdakiler uygulama sahibine kendiliğinden gönderilmez:</p>
@@ -358,7 +355,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
 </div>
 <div id="lg-sozlesme">
   <h2>Kullanım koşulları</h2>
-  <p>Bu sözleşme, uygulamayı sunan İsmail Emre SÜRMELİ ("uygulama sahibi") ile uygulamayı siteden ya da Android'de kullanan kişi arasındadır. Uygulamayı kullanarak bu koşulları kabul edersiniz; kabul etmiyorsanız kullanmayın.</p>
+  <p>Bu sözleşme, adı ve iletişim bilgileri bu sayfanın sonunda yazan uygulama sahibi ile uygulamayı siteden ya da Android'de kullanan kişi arasındadır. Uygulamayı kullanarak bu koşulları kabul edersiniz; kabul etmiyorsanız kullanmayın.</p>
   <h3>1. Uygulama ne yapar</h3>
   <p>İlaç kutularındaki karekodları kamerayla okur, sayar ve listeyi dosya olarak paylaşmanızı sağlar.</p>
   <ul>
@@ -387,8 +384,8 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p>Koşullar değişirse yeni metin bu sayfada, güncelleme tarihiyle yayımlanır. Türk hukuku uygulanır. Kişisel veriler için <button type="button" class="ln" data-lg="gizlilik">Gizlilik Politikası</button> geçerlidir.</p>
 </div>
   <h2>Künye ve iletişim</h2>
-  <p><b>Eczane İlaç Sayım</b><br>Hazırlayan ve sunan: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
-  <p class="hint">Son güncelleme: 26 Aralık 2026</p>
+  <p><b>Eczane İlaç Sayım</b><br>Uygulama sahibi ve veri sorumlusu: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
+  <p class="hint">Son güncelleme: 29 Aralık 2026</p>
 </div></div>
 
 <dialog id="dPick"><div class="dlg">
@@ -1600,6 +1597,8 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 // Kullanıcının göreceği her değişiklikte EN ÜSTE yeni kayıt ekle: n bir artar, maddeler kısa ve sade Türkçe olur.
 // Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
 const NEWS = [
+  { n: 5, d: '29 Aralık 2026', l: [
+    'Ekranın altındaki "hazırlanmıştır" yazısı kaldırıldı, listeye daha çok yer kaldı.'] },
   { n: 4, d: '26 Aralık 2026', l: [
     'Ayarlar\'dan "Dosya biçimi" seçimi kaldırıldı. Paylaşılan dosya her zaman sistem şablonunda hazırlanır.',
     'Ayarlar\'dan ilaç adı ve fiyat listesi yükleme kaldırıldı. İlaç adları uygulamayla hazır gelir, listeyi biz güncelleriz.'] },
@@ -1644,31 +1643,6 @@ $('#nwBtn').onclick = () => { openNews(NEWS); $('#nwOk').focus(); };
 })();
 setInterval(lockUi, 60000);
 if (!window.AndroidBridge && LIC.valid() && !LIC.helper && LIC.daysLeft() <= 30) setTimeout(() => toast('Şifrenin süresi ' + LIC.daysLeft() + ' gün sonra doluyor.'), 1500);
-
-/* ---------- imza ---------- */
-const IM = [24,20,72,26,15,26,241,231,243,244,193,135,414,198,209,162,163,189,248,154,139,159,145,219,337,469,322,346,347,361,28,275,334,288,314,302,304,108,266,271,275,279,416,495,495,495,173,465,454,464,470,466,247,146,416,234,400,455];
-const imza = IM.map((c, i) => String.fromCharCode(c ^ ((0x5A + i * 7) & 0xFFFF))).join('');
-const imzaOk = [...imza].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 0) === 1156970105;
-function kilitle() {
-  if (document.getElementById('kilit')) return;
-  stopCam && stopCam();
-  const k = document.createElement('div'); k.id = 'kilit';
-  k.textContent = 'Bu uygulamanın imzası değiştirilmiş. Uygulama çalışmıyor.';
-  document.body.appendChild(k);
-  document.querySelectorAll('button,input,select').forEach(el => el.disabled = true);
-}
-function imzaKoy() {
-  if (!imzaOk) return kilitle();
-  let el = document.getElementById('imza');
-  if (!el) { el = document.createElement('p'); el.id = 'imza'; const w = document.querySelector('.bar .wrap'); if (!w) return kilitle(); w.appendChild(el); }
-  if (el.textContent !== imza) el.textContent = imza;
-  const cs = getComputedStyle(el);
-  if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.5 || parseFloat(cs.fontSize) < 10) el.setAttribute('style', 'display:block!important;visibility:visible!important;opacity:1!important;font-size:13px!important');
-}
-imzaKoy();
-const imzaGozcu = new MutationObserver(imzaKoy);
-imzaGozcu.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
-setInterval(imzaKoy, 3000);
 
 // eski sürümün yanlış ayrıştırdığı kayıtları ham metinden yeniden ayrıştır
 try {

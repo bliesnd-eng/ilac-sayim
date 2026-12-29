@@ -231,7 +231,6 @@ class MainActivity : AppCompatActivity() {
         col.addView(ok)
         col.addView(err)
         col.addView(Button(this).apply { text = if (inTrial) "Deneme sürümüyle devam et" else "Vazgeç"; setOnClickListener { startApp() } })
-        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
         web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
         web = null; scanner = null
         setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
@@ -328,7 +327,6 @@ class MainActivity : AppCompatActivity() {
         }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
         col.addView(Button(this).apply { text = "Şifrem var"; setOnClickListener { showLock(true) } },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) })
         col.alpha = 0f
         setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
