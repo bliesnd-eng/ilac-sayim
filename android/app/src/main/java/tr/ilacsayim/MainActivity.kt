@@ -63,6 +63,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lic: License
     private lateinit var trial: Trial
     private lateinit var helpers: Helpers
+    private lateinit var odeme: Odeme
+    private var ekran = ""
+    /** Satın alma ekranındaki durum yazısı ve düğme; ekran kapalıyken null. */
+    private var magazaDurum: TextView? = null
+    private var magazaDugme: Button? = null
     private var web: WebView? = null
     private var scanner: Scanner? = null
     private var pendingLinear = false
@@ -100,11 +105,14 @@ class MainActivity : AppCompatActivity() {
         trial = Trial(this, lic.deviceCode())
         helpers = Helpers(this, lic)
         handleLink(intent)
+        odeme = Odeme(this, lic, ::odemeOlayi)
+        odeme.yenile()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val s = scanner; val w = web
                 when {
                     s != null && s.isOpen -> s.close()
+                    ekran == "magaza" || ekran == "sifre" && Odeme.VAR -> startApp()
                     w != null && w.canGoBack() -> w.goBack()
                     w != null -> w.evaluateJavascript("window.__nBack ? window.__nBack() : false") { r -> if (r != "true") finish() }
                     else -> finish()
@@ -146,6 +154,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun unlockedToast() {
+        if (lic.store()) { Toast.makeText(this, "Tam sürüm açık.", Toast.LENGTH_LONG).show(); return }
         val until = if (lic.helper()) helperUntil() + " saatine" else SimpleDateFormat("d MMMM yyyy", Locale("tr")).format(Date(lic.expiry() - 1000)) + " tarihine"
         Toast.makeText(this, "Uygulama açıldı: $until kadar", Toast.LENGTH_LONG).show()
     }
@@ -157,7 +166,83 @@ class MainActivity : AppCompatActivity() {
         if (handleLink(intent)) recreate()
     }
 
-    private fun showLock(early: Boolean) {
+    /** Kilidi açma ekranı: mağaza sürümünde satın alma, siteden indirilen APK'da şifre. */
+    private fun showUnlock() { if (Odeme.VAR) showStore() else showLock() }
+
+    private fun kapatWeb() {
+        web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
+        web = null; scanner = null
+    }
+
+    /** Mağaza sürümünde satın alma ekranı. Ödeme bitince [odemeOlayi] uygulamayı kendiliğinden açar. */
+    private fun showStore() {
+        ekran = "magaza"
+        val red = 0xFFC8102E.toInt(); val gray = 0xFF5D5D5D.toInt()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(32), dp(24), dp(24)); setBackgroundColor(Color.WHITE)
+        }
+        fun t(s: String, size: Float, bold: Boolean = false, color: Int = 0xFF151515.toInt()) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        fun b(s: String, go: () -> Unit) = Button(this).apply { text = s; isAllCaps = false; setOnClickListener { go() } }
+        fun add(v: View, h: Int = 52) = col.addView(v, LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(10) })
+        val abone = lic.store()
+        col.addView(t(if (abone) "Tam sürüm açık" else "Tam sürüm", 28f, true, red))
+        if (abone) {
+            col.addView(t("Aboneliğiniz etkin. Kartınızı değiştirmek ya da aboneliği iptal etmek için Google Play'deki abonelik sayfasını açın.", 17f))
+            add(b("Aboneliği yönet") { odeme.yonet() })
+        } else {
+            listOf("Karekod sınırı olmadan sayım ve paylaşım", "Yedek dosyası alma ve geri yükleme",
+                "Aynı Google hesabını kullanan telefonlarınızda da açılır").forEach { col.addView(t("•  $it", 17f)) }
+            magazaDurum = t("", 16f, true, red).also { col.addView(it) }
+            magazaDugme = b("Satın al") { magazaDurum?.text = ""; odeme.satinAl() }.apply {
+                textSize = 18f; setBackgroundColor(red); setTextColor(Color.WHITE)
+            }.also { add(it, 56) }
+            col.addView(t("Ödeme Google Play üzerinden alınır ve onaylanınca uygulama kendiliğinden açılır. Abonelik, iptal etmedikçe her dönem sonunda aynı süre için yenilenir. İstediğiniz zaman Google Play > Abonelikler bölümünden iptal edebilirsiniz; ödediğiniz dönemin sonuna kadar açık kalır.", 14f, false, gray))
+            add(b("Satın alımı geri yükle") { magazaDurum?.text = "Kontrol ediliyor…"; odeme.yenile(true) })
+            add(b("Şifrem ya da eczacı iznim var") { showLock() })
+        }
+        add(b("Kullanım Sözleşmesi") { ac("https://ilacsayimi.github.io/#sozlesme") })
+        add(b("Gizlilik Politikası") { ac("https://ilacsayimi.github.io/#gizlilik") })
+        add(b(if (lic.valid()) "Uygulamaya dön" else "Deneme sürümüyle devam et") { startApp() })
+        kapatWeb()
+        setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
+        if (!abone) { fiyatYaz(); odeme.yenile() }
+    }
+
+    private fun ac(url: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {} }
+
+    private fun fiyatYaz() {
+        val f = odeme.fiyat
+        magazaDugme?.apply { text = if (f == null) "Fiyat alınıyor…" else "Satın al: $f"; isEnabled = f != null }
+    }
+
+    private fun odemeOlayi(o: Olay) {
+        if (isFinishing) return
+        when (o) {
+            Olay.FIYAT -> fiyatYaz()
+            Olay.ACILDI -> when (ekran) {
+                "bilgi", "magaza", "sifre" -> { unlockedToast(); startApp() }
+                "uygulama" -> if (!validAtStart) {
+                    // Sayım sürüyor olabilir: sayfayı yenilemeden yalnızca deneme uyarılarını kaldır
+                    validAtStart = true; unlockedToast()
+                    web?.evaluateJavascript("window.__nLic && window.__nLic()", null)
+                }
+            }
+            Olay.BEKLIYOR -> magazaDurum?.text = "Ödemeniz onay bekliyor. Onaylanınca uygulama kendiliğinden açılır."
+            Olay.YOK -> magazaDurum?.text = "Bu Google hesabında etkin abonelik bulunamadı. Play Store'da satın aldığınız hesabın açık olduğunu kontrol edin."
+            Olay.VAZGECTI -> magazaDurum?.text = ""
+            Olay.HATA -> magazaDurum?.text = "Google Play'e ulaşılamadı ya da ödeme tamamlanmadı. İnternet bağlantınızı ve Play Store'da oturum açık olduğunu kontrol edip yeniden deneyin."
+        }
+    }
+
+    override fun onDestroy() { odeme.kapat(); super.onDestroy() }
+
+    private fun showLock() {
+        ekran = "sifre"
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(40), dp(24), dp(24))
@@ -171,6 +256,7 @@ class MainActivity : AppCompatActivity() {
         val inTrial = !lic.valid()
         col.addView(t(when { !inTrial -> "Kullanım süresini uzat"; first -> "Şifre girin"; else -> "Kullanım süresi doldu" }, 24f, true, 0xFFC8102E.toInt()))
         col.addView(t(when {
+            Odeme.VAR -> "Eczacınız size izin verecekse aşağıdaki cihaz kodunu ona gönderin. Size gelen linke dokunun ya da linki buraya yapıştırın. Daha önce aldığınız şifre de geçerlidir."
             !inTrial -> "Yeni şifreyi girerseniz süre şifredeki tarihe kadar uzar."
             first -> "Şu an deneme sürümünü kullanıyorsunuz: bütün özellikler açık. " + (if (trial.expired()) "${Trial.DAYS} günlük deneme süresi doldu." else "${Trial.DAYS} gün içinde bu telefondan toplam $TRIAL_MAX karekod paylaşabilirsiniz (kalan ${trial.left()} karekod, ${trial.daysLeft()} gün).") + " Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel bir şifre verilecek."
             else -> "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Aşağıdaki cihaz kodunu uygulama sahibine iletin."
@@ -182,9 +268,9 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF25D366.toInt()); setTextColor(Color.WHITE)
             setOnClickListener { contactOwner() }
         }
-        col.addView(wa)
+        if (!Odeme.VAR) col.addView(wa)
         val share = Button(this).apply {
-            text = "Başka bir yolla gönder"
+            text = if (Odeme.VAR) "Cihaz kodunu gönder" else "Başka bir yolla gönder"
             setOnClickListener {
                 val msg = "İlaç Sayım cihaz kodu: ${lic.deviceCode()}"
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg), "Cihaz kodunu gönder"))
@@ -231,9 +317,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(ok)
         col.addView(err)
         col.addView(Button(this).apply { text = if (inTrial) "Deneme sürümüyle devam et" else "Vazgeç"; setOnClickListener { startApp() } })
-        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()))
-        web?.let { (it.parent as? FrameLayout)?.removeAllViews(); it.destroy() }
-        web = null; scanner = null
+        kapatWeb()
         setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
     }
@@ -278,6 +362,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Deneme sürümü bilgilendirmesi: okuyup "Anladım"a basınca uygulama açılır. */
     private fun showIntro() {
+        ekran = "bilgi"
         val red = 0xFFC8102E.toInt()
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -293,7 +378,7 @@ class MainActivity : AppCompatActivity() {
         col.addView(t(if (expiredLic) "Kullanım süresi doldu" else "Deneme sürümü", 28f, true, red))
         if (expiredLic) {
             col.addView(t(if (lic.helper()) "Eczacının verdiği süre doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için eczacınızdan yeni izin isteyin."
-                else "Şifrenizin süresi doldu. Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için yeni şifre gerekir.", 17f))
+                else (if (Odeme.VAR) "Tam sürüm süreniz doldu." else "Şifrenizin süresi doldu.") + " Uygulamayı açıp okutmaya devam edebilirsiniz, ancak dosya paylaşmak için ${if (Odeme.VAR) "tam sürüm" else "yeni şifre"} gerekir.", 17f))
         } else {
             col.addView(t("Hoş geldiniz! Uygulamayı ücretsiz deneyebilirsiniz.", 17f))
             val items = listOf(
@@ -305,14 +390,14 @@ class MainActivity : AppCompatActivity() {
                 "Deneme sürümünde yedek dosyası alınamaz."
             )
             items.forEach { col.addView(t("•  $it", 16f)) }
-            val box = t(if (trial.expired()) "Deneme süreniz doldu. Paylaşmak için şifre gerekir."
+            val box = t(if (trial.expired()) "Deneme süreniz doldu. Paylaşmak için $gerek gerekir."
                 else "Kalan hakkınız: $left karekod · ${trial.daysLeft()} gün", 17f, true, red).apply {
                 background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFFFDECEE.toInt()); cornerRadius = dp(10).toFloat() }
                 setPadding(dp(14), dp(12), dp(14), dp(12))
             }
             col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(6) })
         }
-        col.addView(t("Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel şifre verilecek.", 15f, false, 0xFF5D5D5D.toInt()))
+        if (!Odeme.VAR) col.addView(t("Sınırsız kullanım için aşağıdaki cihaz kodunu uygulama sahibine iletin, size bu telefona özel şifre verilecek.", 15f, false, 0xFF5D5D5D.toInt()))
         col.addView(t("Cihaz kodu: ${lic.deviceCode()}", 18f, true).apply { setTextIsSelectable(true) })
         col.addView(t("Eczanede çalışıyorsanız bu kodu eczacınıza söyleyin: kendi telefonundan size süreli izin verebilir.", 15f, false, 0xFF5D5D5D.toInt()))
         val ok = Button(this).apply {
@@ -322,13 +407,12 @@ class MainActivity : AppCompatActivity() {
         }
         col.addView(ok, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(16) })
         col.addView(Button(this).apply {
-            text = "WhatsApp ile iletişime geç"
-            setBackgroundColor(0xFF25D366.toInt()); setTextColor(Color.WHITE)
-            setOnClickListener { contactOwner() }
+            text = if (Odeme.VAR) "Tam sürümü aç" else "WhatsApp ile iletişime geç"
+            setBackgroundColor(if (Odeme.VAR) 0xFF1B7F3B.toInt() else 0xFF25D366.toInt()); setTextColor(Color.WHITE)
+            setOnClickListener { if (Odeme.VAR) showStore() else contactOwner() }
         }, LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        col.addView(Button(this).apply { text = "Şifrem var"; setOnClickListener { showLock(true) } },
+        col.addView(Button(this).apply { text = if (Odeme.VAR) "Şifrem ya da eczacı iznim var" else "Şifrem var"; setOnClickListener { showLock() } },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        col.addView(t("Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.", 13f, false, 0xFF5D5D5D.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) })
         col.alpha = 0f
         setContentView(insets(ScrollView(this).apply { addView(col) }, Color.WHITE))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = true; isAppearanceLightNavigationBars = true }
@@ -339,6 +423,7 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun startApp() {
+        ekran = "uygulama"; magazaDurum = null; magazaDugme = null
         val root = FrameLayout(this)
         val w = WebView(this)
         web = w
@@ -421,17 +506,17 @@ class MainActivity : AppCompatActivity() {
         // Sayım sırasında ekran kararmasın
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         w.loadUrl(START)
-        checkUpdate()
+        if (!Odeme.VAR) checkUpdate()
 
         validAtStart = lic.valid()
         if (!validAtStart) {
             if (introShown) return
             if (lic.activated()) trialDialog("Kullanım süresi doldu",
-                "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+                "Okutmaya devam edebilirsiniz, ancak paylaşmak için $gerekYeni", null)
             else Toast.makeText(this, when {
-                trial.expired() -> "Deneme süresi doldu. Paylaşmak için şifre gerekir."
+                trial.expired() -> "Deneme süresi doldu. Paylaşmak için $gerek gerekir."
                 trial.left() > 0 -> "Deneme sürümü: kalan ${trial.left()} karekod, ${trial.daysLeft()} gün."
-                else -> "Deneme hakkınız doldu. Paylaşmak için şifre gerekir."
+                else -> "Deneme hakkınız doldu. Paylaşmak için $gerek gerekir."
             }, Toast.LENGTH_LONG).show()
             return
         }
@@ -439,12 +524,13 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "${lic.helperOf().ifEmpty { "Eczacı" }}: izniniz ${helperUntil()} saatine kadar geçerli.", Toast.LENGTH_LONG).show()
             return
         }
+        if (lic.store()) return
         val left = lic.daysLeft()
         if (left <= 30) {
             AlertDialog.Builder(this)
                 .setTitle("Kullanım süresi azaldı")
-                .setMessage("Uygulamanın kullanım süresinin dolmasına $left gün kaldı. Süreyi uzatmak için şifre girebilirsiniz.")
-                .setPositiveButton("Şifre gir") { _, _ -> showLock(true) }
+                .setMessage("Uygulamanın kullanım süresinin dolmasına $left gün kaldı. ${if (Odeme.VAR) "Sonrasında abonelikle devam edebilirsiniz." else "Süreyi uzatmak için şifre girebilirsiniz."}")
+                .setPositiveButton(if (Odeme.VAR) "Tam sürüm" else "Şifre gir") { _, _ -> showUnlock() }
                 .setNegativeButton("Sonra", null)
                 .show()
         }
@@ -502,6 +588,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Arka planda sitenin yeni hâline bakar; varsa yenilemeyi önerir. */
     private fun checkPage() {
+        if (Odeme.VAR) return // mağaza sürümü yalnızca içindeki sayfayı kullanır
         lastCheck = System.currentTimeMillis()
         Thread {
             if (Page.refresh(applicationContext) == Page.NEW) runOnUiThread {
@@ -529,6 +616,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Ödeme başka yerde onaylanmış ya da abonelik değişmiş olabilir
+        if (ekran.isNotEmpty()) odeme.yenile()
         // Uygulamaya 5 dakikadan uzun süre sonra dönülürse yeni hâline bak
         if (web != null && lastCheck > 0 && System.currentTimeMillis() - lastCheck > 5 * 60 * 1000) checkPage()
         // Uygulama açıkken süre dolarsa deneme sürümüne geç
@@ -536,7 +625,7 @@ class MainActivity : AppCompatActivity() {
             validAtStart = false
             web?.reload()
             trialDialog("Kullanım süresi doldu",
-                "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir.", null)
+                "Okutmaya devam edebilirsiniz, ancak paylaşmak için ${if (Odeme.VAR) "tam sürüm" else "yeni şifre"} gerekir.", null)
         }
     }
 
@@ -552,8 +641,12 @@ class MainActivity : AppCompatActivity() {
     private var validAtStart = false
     private var introShown = false
 
+    private val gerek = if (Odeme.VAR) "tam sürüm" else "şifre"
+    private val gerekUzun = if (Odeme.VAR) "tam sürüm gerekir." else "şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin."
+    private val gerekYeni = if (Odeme.VAR) "tam sürüm gerekir." else "yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin."
+
     private fun contactOwner() {
-        val msg = "Merhaba, İlaç Sayım uygulaması için şifre istiyorum. Cihaz kodum: ${lic.deviceCode()}"
+        val msg = "Merhaba, İlaç Sayım uygulaması ${if (Odeme.VAR) "hakkında yazıyorum" else "için şifre istiyorum"}. Cihaz kodum: ${lic.deviceCode()}"
         val u = Uri.parse("https://wa.me/$OWNER_WA?text=" + Uri.encode(msg))
         try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {
             Toast.makeText(this, "WhatsApp açılamadı. WhatsApp'ta @bliestz kullanıcısına cihaz kodunuzu iletin.", Toast.LENGTH_LONG).show()
@@ -564,9 +657,10 @@ class MainActivity : AppCompatActivity() {
     private fun trialDialog(title: String, msg: String, goText: String?, go: (() -> Unit)? = null) {
         if (isFinishing) return
         val b = AlertDialog.Builder(this).setTitle(title).setMessage(msg)
-            .setNeutralButton("İletişime geç") { _, _ -> contactOwner() }
+        if (Odeme.VAR) { if (go != null) b.setNeutralButton("Tam sürümü aç") { _, _ -> showStore() } }
+        else b.setNeutralButton("İletişime geç") { _, _ -> contactOwner() }
         if (go != null) b.setPositiveButton(goText ?: "Devam") { _, _ -> go() }.setNegativeButton("Vazgeç", null)
-        else b.setPositiveButton("Şifre gir") { _, _ -> showLock(true) }.setNegativeButton("Kapat", null)
+        else b.setPositiveButton(if (Odeme.VAR) "Tam sürümü aç" else "Şifre gir") { _, _ -> showUnlock() }.setNegativeButton("Kapat", null)
         b.show()
     }
 
@@ -584,7 +678,7 @@ class MainActivity : AppCompatActivity() {
             if (n == 0) { out(text); return }
             if (n > 0) {
                 trialDialog("Deneme sürümü",
-                    "Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için uygulama sahibiyle iletişime geçin.", null)
+                    "Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz.${if (Odeme.VAR) "" else " Şifre için uygulama sahibiyle iletişime geçin."}", null)
                 return
             }
         }
@@ -611,22 +705,22 @@ class MainActivity : AppCompatActivity() {
         if (dropped.isEmpty()) { go(text); return }
         val sendable = total - dropped.size
         if (sendable == 0 && lic.activated()) {
-            trialDialog("Kullanım süresi doldu", "Okutmaya devam edebilirsiniz, ancak paylaşmak için yeni şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+            trialDialog("Kullanım süresi doldu", "Okutmaya devam edebilirsiniz, ancak paylaşmak için $gerekYeni", null)
             return
         }
         if (sendable == 0 && trial.expired()) {
             trialDialog("Deneme süresi doldu",
-                "Deneme sürümü ilk açılıştan sonra ${Trial.DAYS} gün geçerlidir ve bu süre doldu. Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+                "Deneme sürümü ilk açılıştan sonra ${Trial.DAYS} gün geçerlidir ve bu süre doldu. Okutmaya devam edebilirsiniz; paylaşmak için $gerekUzun", null)
             return
         }
         if (sendable == 0) {
             trialDialog("Deneme hakkınız doldu",
-                "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir ve bu hak kullanıldı. Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. Şifre için uygulama sahibiyle iletişime geçin.", null)
+                "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir ve bu hak kullanıldı. Okutmaya devam edebilirsiniz; paylaşmak için $gerekUzun", null)
             return
         }
         val shortText = lines.filterIndexed { i, _ -> i !in dropped }.joinToString("\n")
         trialDialog("Deneme sürümü",
-            "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir. Bu listede $total karekod var; yalnızca $sendable tanesi gönderilecek, gerisi için hakkınız kalmadı. Fazlası için uygulama sahibiyle iletişime geçin.",
+            "Deneme sürümünde bu telefondan toplam $TRIAL_MAX karekod paylaşılabilir. Bu listede $total karekod var; yalnızca $sendable tanesi gönderilecek, gerisi için hakkınız kalmadı. Fazlası için ${if (Odeme.VAR) "tam sürüm gerekir." else "uygulama sahibiyle iletişime geçin."}",
             "$sendable karekodu gönder") { go(shortText) }
     }
 
@@ -692,7 +786,10 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun contact() = runOnUiThread { contactOwner() }
         @JavascriptInterface fun vibrate(ms: Int) = runOnUiThread { this@MainActivity.vibrate(ms.toLong()) }
         @JavascriptInterface fun daysLeft(): Int = lic.daysLeft().toInt()
-        @JavascriptInterface fun renew() = runOnUiThread { showLock(true) }
+        @JavascriptInterface fun renew() = runOnUiThread { showUnlock() }
+        /** Sayfa: mağaza sürümünde "şifre isteyin" yerine satın alma yazıları gösterilir. */
+        @JavascriptInterface fun store(): Boolean = Odeme.VAR
+        @JavascriptInterface fun subscribed(): Boolean = lic.store()
     }
 
     inner class ScanBridge {

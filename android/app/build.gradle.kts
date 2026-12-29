@@ -53,6 +53,7 @@ android {
         }
     }
     buildFeatures { buildConfig = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -75,4 +76,8 @@ dependencies {
     // Ters renkli (siyah zemin) karekodlar için ikinci okuyucu
     implementation("io.github.zxing-cpp:android:2.3.0")
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
+    // Yalnızca mağaza sürümünde: Google Play aboneliği (src/play Odeme.kt)
+    "playImplementation"("com.android.billingclient:billing:9.2.1")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
 }

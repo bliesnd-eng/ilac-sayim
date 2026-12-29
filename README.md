@@ -10,5 +10,3 @@ Eczanedeki ilaç kutularının karekodlarını (GS1 DataMatrix) okuyup sayan, te
 - Güncellemeden sonra "Yenilikler" penceresi bir kez çıkar. Kullanıcının göreceği her değişiklikte index.html'deki `NEWS` listesinin en üstüne kısa bir kayıt eklenir (`n` bir artar).
 
 Uygulama: https://bliesnd-eng.github.io/ilac-sayim/
-
-Bu uygulama İsmail Emre SÜRMELİ tarafından hazırlanmıştır.
