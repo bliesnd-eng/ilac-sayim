@@ -73,8 +73,10 @@ final class SayfaTest: XCTestCase {
         _ = try await js(a, "document.getElementById('whoIn').value = 'Ayşe'; document.getElementById('whoOk').click(); window.__nOpen()")
         let kodlar = try OkuyucuTest.kodlar()
         for (beklenen, n) in [("new", 4), ("dup", 4)] {
+            // Sayfa yeni sayılan kutuyu 4 saniye "yeni" gösterir; sonra "önceden sayılmış" olur
+            if beklenen == "dup" { try await Task.sleep(nanoseconds: 4_500_000_000) }
             let r = await withCheckedContinuation { c in a.isle(kodlar) { c.resume(returning: $0) } }
-            XCTAssertEqual(r?.s, Array(repeating: beklenen, count: 4)); XCTAssertEqual(r?.n, n)
+            XCTAssertEqual(r?.s, Array(repeating: beklenen, count: 4)); XCTAssertEqual(r?.n, n); XCTAssertEqual(r?.tot, 4)
         }
         _ = try await js(a, "window.__nClose()")
         try await resim(a, "1-okunanlar")
