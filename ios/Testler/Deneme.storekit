@@ -2,7 +2,7 @@
   "identifier" : "7A1E0C52",
   "nonRenewingSubscriptions" : [],
   "products" : [],
-  "settings" : { "_locale" : "tr", "_storefront" : "TUR" },
+  "settings" : { "_locale" : "tr_TR", "_storefront" : "TUR" },
   "subscriptionGroups" : [
     {
       "id" : "51C0A001",

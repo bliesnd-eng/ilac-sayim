@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import StoreKitTest
 import XCTest
@@ -23,7 +24,9 @@ final class OdemeTesti: XCTestCase {
 
         await o.yenile()
         XCTAssertFalse(o.aktif)
-        await o.fiyatSor()
+        // Yerel mağazanın hazır olması birkaç saniye sürebilir
+        for _ in 0..<20 where o.bilgi == nil { await o.fiyatSor(); try await Task.sleep(nanoseconds: 500_000_000) }
+        if o.bilgi == nil { let l = try await Product.products(for: [Odeme.urun]); XCTFail("mağaza \(l.count) ürün verdi") }
         let b = try XCTUnwrap(o.bilgi)
         XCTAssertEqual(b.subscription.map { Odeme.donem($0.subscriptionPeriod) }, "yıl")
         resim("satin-al", TamSurum(odeme: o, kapat: {}))
