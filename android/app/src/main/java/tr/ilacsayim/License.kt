@@ -20,6 +20,7 @@ import java.util.Calendar
  * Şifre genelde link olarak gelir (https://ilacsayimi.github.io/ac.html#A...), elle yapıştırılabilir de.
  * Uygulama o ayın son günü bitene kadar açılır. Silinip yeniden kurulsa da
  * aynı şifre aynı tarihte biter, süre uzamaz.
+ * Mağaza sürümünde ayrıca abonelikle açılır, bkz. [magaza] ve src/play Odeme.kt.
  * Eczacının çalışanlarına verdiği süreli izinler için bkz. [Izin].
  */
 class License(private val ctx: Context) {
@@ -86,7 +87,19 @@ class License(private val ctx: Context) {
         return n
     }
 
-    fun expiry(): Long = p.getLong("exp", 0L)
+    /** Şifrenin (ya da çalışan izninin) bitişi. */
+    private fun codeExpiry(): Long = p.getLong("exp", 0L)
+
+    /** Mağaza aboneliğinin son doğrulamaya göre bitişi. */
+    private fun storeExpiry(): Long = p.getLong("mag", 0L)
+
+    /** Uygulamayı şu an açık tutan bir mağaza aboneliği var mı. */
+    fun store(): Boolean = now() < storeExpiry()
+
+    /** Mağazaya sorulunca çağrılır; abone: bu hesabın etkin aboneliği var. */
+    fun magaza(abone: Boolean) = p.edit().putLong("mag", Magaza.bitis(storeExpiry(), now(), abone)).apply()
+
+    fun expiry(): Long = maxOf(codeExpiry(), storeExpiry())
 
     fun activated(): Boolean = expiry() > 0L
 
@@ -104,7 +117,7 @@ class License(private val ctx: Context) {
     }
 
     /** Açık olan süre eczacının verdiği çalışan izni mi (kendi şifresi değil). */
-    fun helper(): Boolean = p.getBoolean("yr", false)
+    fun helper(): Boolean = p.getBoolean("yr", false) && !store()
 
     /** İzinli telefonda izni veren eczane; değilse boş. */
     fun helperOf(): String = if (helper()) p.getString("of", "")!! else ""
@@ -125,7 +138,7 @@ class License(private val ctx: Context) {
             val g = Izin.oku(input, deviceCode()) ?: return 1
             if (g.start > now() + g.days * DAY + 60 * 60 * 1000L) return 4
             if (g.end <= now()) return 2
-            if (g.end > expiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).putString("of", g.of).apply()
+            if (g.end > codeExpiry()) p.edit().putLong("exp", g.end).putBoolean("yr", true).putString("of", g.of).apply()
             return 0
         }
         val c = parse(input) ?: return if (input.filter { it.isDigit() }.length == 10 && input.none { it.isLetter() }) 3 else 1
@@ -135,7 +148,7 @@ class License(private val ctx: Context) {
         if (!verify(deviceCode(), yymm, c.second)) return 1
         val e = endOf(yymm)
         if (e <= now()) return 2
-        if (e > expiry() || (helper() && !valid())) p.edit().putLong("exp", e).putBoolean("yr", false).apply()
+        if (e > codeExpiry() || (p.getBoolean("yr", false) && codeExpiry() <= now())) p.edit().putLong("exp", e).putBoolean("yr", false).apply()
         Izin.yetki(input, deviceCode())?.let { p.edit().putString("au", it.text).apply() }
         return 0
     }

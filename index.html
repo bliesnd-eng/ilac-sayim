@@ -1164,7 +1164,7 @@ function openDone(bid) {
   $('#dTrial').hidden = !trial;
   const tl = trialLeft();
   $('#dTrialTx').innerHTML = !trial ? '' : AB
-    ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.'
+    ? '<b>Deneme sürümü:</b> bu telefondan toplam ' + TRIAL_MAX + ' karekod paylaşılabilir (bir kerelik hak, uygulama silinip yeniden kurulsa da yenilenmez). Kalan hak: <b>' + tl + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için ' + FAZLA
     : its.length < all
       ? (its.length ? '<b>Deneme sürümü:</b> bu okutmada ' + all + ' karekod var, hakkınız kadar olan ' + its.length + ' tanesi dosyaya eklendi. Toplam deneme hakkı ' + TRIAL_MAX + ' karekod. Fazlası için iletişime geçin.' : (trialDays() === 0 ? '<b>' + (LIC.exp ? 'Şifrenizin süresi doldu.' : 'Deneme süresi doldu.') + '</b> Paylaşmak için şifre gerekir; iletişime geçin.' : '<b>Deneme hakkınız doldu.</b> Deneme sürümünde toplam ' + TRIAL_MAX + ' karekod paylaşılabilir. Paylaşmak için şifre gerekir; iletişime geçin.'))
       : '<b>Deneme sürümü:</b> toplam ' + TRIAL_MAX + ' karekod paylaşabilirsiniz. Bu paylaşımdan sonra kalan hak: <b>' + (tl - trialNew.length) + '</b>.';
@@ -1282,7 +1282,7 @@ async function saveText(name, text, type) {
   } catch (e) { return 'Yedek kaydedilemedi.'; }
 }
 $('#bkBtn').onclick = async () => {
-  if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
+  if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz.' + (STORE ? '' : ' Şifre için iletişime geçin.'), () => { if (STORE) openLock(); else if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, STORE ? 'Tam sürümü aç' : 'WhatsApp ile iletişime geç'); return; }
   const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set };
   const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
@@ -1484,6 +1484,13 @@ const LIC = (() => {
 const SITE_TRIAL = true, TRIAL_DAYS = 7, TSKEY = 'ilacSayim.trialStart.v1';
 const TRIAL_MAX = 100, OWNER_WA = 'bliestz', TKEY = 'ilacSayim.trial.v1';
 const AB = window.AndroidBridge;
+// Mağaza sürümü (Google Play / App Store): şifre istemek yerine satın alma ekranı açılır
+const STORE = (() => { try { return !!AB && typeof AB.store === 'function' && !!AB.store(); } catch (e) { return false; } })();
+const FAZLA = STORE ? 'tam sürüm gerekir.' : 'iletişime geçin.', GEREK = STORE ? 'tam sürüm gerekir.' : 'şifre gerekir. İletişime geçin.';
+if (STORE) {
+  document.querySelectorAll('#trial .waL, #dTrial .waL').forEach(a => { a.classList.remove('waL'); a.removeAttribute('target'); a.textContent = 'Tam sürümü aç'; a.onclick = e => { e.preventDefault(); if ($('#dDone').open) $('#dDone').close(); openLock(); }; });
+  $('#trialPw').hidden = true;
+}
 let trialNew = [];
 function isTrial() {
   if (AB) { try { return typeof AB.isTrial === 'function' ? !!AB.isTrial() : false; } catch (e) { return false; } }
@@ -1526,8 +1533,9 @@ function isHelper() { if (AB) { try { return typeof AB.isHelper === 'function' &
 function helperOf() { if (!isHelper()) return ''; if (AB) { try { return typeof AB.helperOf === 'function' ? String(AB.helperOf()) : ''; } catch (e) { return ''; } } return LIC.of; }
 const untilTx = t => new Date(t).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 function devCode() { if (AB) { try { if (typeof AB.deviceCode === 'function') return AB.deviceCode(); } catch (e) {} return ''; } return LIC.dev; }
-function waUrl() { const c = devCode(); return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması için şifre istiyorum.' + (c ? ' Cihaz kodum: ' + c : '')); }
+function waUrl() { const c = devCode(); return 'https://wa.me/' + OWNER_WA + '?text=' + encodeURIComponent('Merhaba, İlaç Sayım uygulaması ' + (STORE ? 'hakkında yazıyorum.' : 'için şifre istiyorum.') + (c ? ' Cihaz kodum: ' + c : '')); }
 let lockOpen = false;
+window.__nLic = () => lockUi(); // uygulama açıkken abonelik başlarsa Android/iPhone çağırır
 function openLock() {
   if (AB) { try { AB.renew(); } catch (e) {} return; }
   lockOpen = true; lockUi(); $('#lkIn').focus();
@@ -1537,13 +1545,21 @@ $('#lkClose').onclick = () => { lockOpen = false; lockUi(); };
 function lockUi() {
   const tr = isTrial();
   $('#trial').hidden = !tr;
-  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için iletişime geçin.' : isHelper() ? '<b>Eczacının verdiği süre doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için eczacınızdan yeni izin isteyin. Cihaz kodunuz: <b>' + devCode() + '</b>' : '<b>' + (LIC.exp && !AB ? 'Şifrenizin süresi doldu.' : trialDays() === 0 ? 'Deneme süresi doldu.' : 'Deneme hakkınız doldu.') + '</b> Okutmaya devam edebilirsiniz; paylaşmak için şifre gerekir. İletişime geçin.'; }
+  if (tr) { const l = trialLeft(); $('#trialTx').innerHTML = l > 0 ? '<b>Deneme sürümü.</b> Bütün özellikler açık. Bu telefondan toplam <b>' + TRIAL_MAX + ' karekod</b> paylaşabilirsiniz, kalan hak: <b>' + l + '</b>' + (trialDays() > 0 ? ', kalan süre: <b>' + trialDays() + ' gün</b>' : '') + '. Fazlası için ' + FAZLA : isHelper() ? '<b>Eczacının verdiği süre doldu.</b> Okutmaya devam edebilirsiniz; paylaşmak için eczacınızdan yeni izin isteyin. Cihaz kodunuz: <b>' + devCode() + '</b>' : '<b>' + (LIC.exp && !AB ? 'Şifrenizin süresi doldu.' : trialDays() === 0 ? 'Deneme süresi doldu.' : 'Deneme hakkınız doldu.') + '</b> Okutmaya devam edebilirsiniz; paylaşmak için ' + GEREK; }
   document.querySelectorAll('.waL').forEach(a => { a.href = waUrl(); });
   const ht = $('#helpTop'); if (ht) ht.hidden = !helpOn();
   const of = tr ? '' : helperOf();
   $('#ofB').hidden = !of;
   if (of) $('#ofB').innerHTML = '<b>' + esc(of) + '</b> adına sayım yapıyorsunuz.';
-  if (AB) return;
+  if (AB) {
+    const li = $('#licInfo');
+    if (STORE && li) {
+      let sub = false; try { sub = !!AB.subscribed(); } catch (e) {}
+      li.innerHTML = 'Cihaz kodu: ' + esc(devCode()) + (sub ? ' · Tam sürüm açık. ' : tr ? ' · Deneme sürümü. ' : ' ') + (tr || sub ? '<button type="button" class="ln">' + (sub ? 'Aboneliği yönet' : 'Tam sürümü aç') + '</button>' : '');
+      const b = li.querySelector('button'); if (b) b.onclick = openLock;
+    }
+    return;
+  }
   const need = !LIC.valid();
   const on = need && (!SITE_TRIAL || lockOpen);
   if (!need) lockOpen = false;
@@ -1723,7 +1739,7 @@ function helpInfo() {
   return LIC.helpers();
 }
 // Düğme şifreli eczacıda görünür. Şifresinde yetki yoksa ekran bunu söyler. Eski APK'da düğme çıkmaz.
-function helpOn() { return !isTrial() && !isHelper() && (!AB || typeof AB.helpers === 'function'); }
+function helpOn() { return !isTrial() && !isHelper() && (!AB || typeof AB.helpers === 'function') && (!STORE || !!helpInfo()); }
 const helpLink = code => 'https://ilacsayimi.github.io/ac.html#' + code;
 function helpDev(v) {
   const re = /[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}[-\s]?[ABCDEFGHJKLMNPQRSTUVWXYZ2-9]{4}/;
