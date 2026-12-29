@@ -70,7 +70,9 @@ final class SayfaTest: XCTestCase {
         XCTAssertEqual(guvenli as? Bool, true)
         let dis = try await js(a, "return document.querySelectorAll('a.apk').length")
         XCTAssertEqual(dis as? Int, 0, "APK bağlantısı iPhone uygulamasında olmamalı")
-        _ = try await js(a, "document.getElementById('whoIn').value = 'Ayşe'; document.getElementById('whoOk').click(); window.__nOpen()")
+        _ = try await js(a, "const w = document.getElementById('whoIn'); w.value = 'Ayşe'; w.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('whoOk').click(); window.__nOpen()")
+        let adEkrani = try await js(a, "return document.getElementById('whoAsk').hidden")
+        XCTAssertEqual(adEkrani as? Bool, true)
         let kodlar = try OkuyucuTest.kodlar()
         for (beklenen, n) in [("new", 4), ("dup", 4)] {
             // Sayfa yeni sayılan kutuyu 4 saniye "yeni" gösterir; sonra "önceden sayılmış" olur

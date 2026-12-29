@@ -28,8 +28,13 @@ final class AnaEkran: UIViewController, WKScriptMessageHandler, WKNavigationDele
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
+        // Sayfanın alt çubuğu beyaz: ekranın alt boşluğu da beyaz olsun
+        let alt = UIView(); alt.backgroundColor = .white; alt.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(alt)
         let g = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
+            alt.topAnchor.constraint(equalTo: g.bottomAnchor), alt.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            alt.leadingAnchor.constraint(equalTo: view.leadingAnchor), alt.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             web.topAnchor.constraint(equalTo: g.topAnchor), web.bottomAnchor.constraint(equalTo: g.bottomAnchor),
             web.leadingAnchor.constraint(equalTo: g.leadingAnchor), web.trailingAnchor.constraint(equalTo: g.trailingAnchor),
         ])
