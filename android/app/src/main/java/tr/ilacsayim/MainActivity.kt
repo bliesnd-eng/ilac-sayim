@@ -186,7 +186,7 @@ class MainActivity : AppCompatActivity() {
             text = s; textSize = size; setTextColor(color); if (bold) typeface = Typeface.DEFAULT_BOLD
             setPadding(0, dp(6), 0, dp(6))
         }
-        fun b(s: String, go: () -> Unit) = Button(this).apply { text = s; setOnClickListener { go() } }
+        fun b(s: String, go: () -> Unit) = Button(this).apply { text = s; isAllCaps = false; setOnClickListener { go() } }
         fun add(v: View, h: Int = 52) = col.addView(v, LinearLayout.LayoutParams(-1, dp(h)).apply { topMargin = dp(10) })
         val abone = lic.store()
         col.addView(t(if (abone) "Tam sürüm açık" else "Tam sürüm", 28f, true, red))
