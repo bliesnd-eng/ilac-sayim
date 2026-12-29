@@ -35,7 +35,7 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for k,v in json.load(sys.stdin)['devices'].items() if 'iOS' in k for x in v]; print(next((x for x in d if 'Pro Max' in x['name']), d[-1])['udid'])")
           cd ios
           TEST_RUNNER_RESIM="$RUNNER_TEMP/resim" xcodebuild test -project IlacSayim.xcodeproj -scheme IlacSayim \
-            -destination "id=$ID" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "error:|warning: .*swift|Test (Case|Suite)|\*\*" || true
+            -destination "id=$ID" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "SKTestSession|error:|warning: .*swift|Test (Case|Suite)|\*\*" || true
           exit ${PIPESTATUS[0]}
       - name: Ekran görüntüleri (geçici)
         run: |
@@ -53,6 +53,28 @@ jobs:
           path: |
             ${{ runner.temp }}/resim
             ${{ runner.temp }}/test.log
+
+  # Satın alma akışı iOS 18 simülatöründe de denenir (Xcode'un yerel mağazası, para çekilmez)
+  odeme:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Satın alma testi
+        run: |
+          xcodebuild -version; xcrun simctl list runtimes
+          command -v xcodegen || brew install xcodegen
+          mkdir -p "$RUNNER_TEMP/resim"
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=[x for k,v in json.load(sys.stdin)['devices'].items() if 'iOS-18' in k for x in v if 'iPhone' in x['name']]; print(d[-1]['udid'])")
+          cd ios && xcodegen generate
+          TEST_RUNNER_RESIM="$RUNNER_TEMP/resim" xcodebuild test -project IlacSayim.xcodeproj -scheme IlacSayim -only-testing:Testler/OdemeTesti \
+            -destination "id=$ID" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "SKTestSession|error:|Test Case|\*\*" || true
+          exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: odeme-sonuc
+          path: ${{ runner.temp }}/resim
 
   # Elle başlatılır. Depo gizli değerleri gerekir: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (.p8 dosyasının içeriği), APPLE_TEAM_ID
   yukle:
