@@ -1,0 +1,34 @@
+name: Geri çekme listesi
+# TİTCK'nın ilaç geri çekme duyurularını her gün okuyup geri-cekme.json dosyasını günceller.
+# Site bu dosyayı ilacsayimi.github.io deposundaki "Siteyi esitle" ile alır.
+on:
+  schedule:
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['araclar/geri_cekme.py', '.github/workflows/geri-cekme.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geri-cekme-${{ github.ref }}
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Duyuruları oku
+        run: python3 araclar/geri_cekme.py geri-cekme.json 3
+      - name: Değişiklik varsa kaydet
+        run: |
+          if [ -n "$(git status --porcelain geri-cekme.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+            git add geri-cekme.json
+            git commit -m "Geri çekme listesi güncellendi"
+            git push
+          fi
