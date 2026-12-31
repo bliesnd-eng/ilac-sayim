@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'claude/**']
-    paths: ['.github/scripts/geri_cekme.py', '.github/workflows/geri-cekme.yml']
+    paths: ['araclar/geri_cekme.py', '.github/workflows/geri-cekme.yml']
 
 permissions:
   contents: write
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Duyuruları oku
-        run: python3 .github/scripts/geri_cekme.py geri-cekme.json 3
+        run: python3 araclar/geri_cekme.py geri-cekme.json 3
       - name: Değişiklik varsa kaydet
         run: |
           if [ -n "$(git status --porcelain geri-cekme.json)" ]; then

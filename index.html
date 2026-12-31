@@ -544,7 +544,7 @@ const catGet = n => fetch('ilaclar.json').then(r => r.ok ? r.json() : Promise.re
 const catReady = catGet(0).then(j => {
   if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); }
 }).catch(() => {});
-/* TİTCK geri çekme listesi (geri-cekme.json, .github/scripts/geri_cekme.py üretir). Duyurularda barkod yok:
+/* TİTCK geri çekme listesi (geri-cekme.json, araclar/geri_cekme.py üretir). Duyurularda barkod yok:
    eşleştirme parti numarası + son kullanma ayı. Sonra gelen iptal duyurusu ('K') partiyi listeden düşürür. */
 let recalls = new Map(), recInfo = null;
 const lotKey = (lot, ym) => lot.toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + ym;
