@@ -162,6 +162,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--mut);font-size:13px}.lgL button{min-height:36px;padding:0 4px;border:0;background:none;color:var(--mut);font-size:13px;font-weight:500;text-decoration:underline}
 .yh{margin:26px 0 8px;font-size:14px;color:var(--redk)}.yl{background:var(--soft);border-radius:14px;overflow:hidden}.yl>*{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px;border:0;border-radius:0;background:none;color:var(--ink);font-weight:600;text-align:left;text-decoration:none}.yl>*+*{border-top:1px solid var(--line)}.yl svg{flex:none;color:var(--redk)}.yl .ar{color:var(--mut)}.yl span{flex:1}.yl small{display:block;color:var(--mut);font-size:13px;font-weight:400}
 @keyframes spLogo{to{opacity:1;transform:none}}@keyframes spUp{to{opacity:1;transform:none}}@keyframes spIn{to{opacity:1}}
+#memB{background:var(--red);color:#fff;border-radius:12px;padding:12px 14px;margin-top:12px}
+.rfc{display:flex;flex-wrap:wrap;gap:8px}.rl{display:inline-flex;align-items:center;min-height:44px;color:var(--redk);font-size:14px}.qty.up{color:var(--ok)}
+#cmpPage{position:fixed;inset:0;z-index:2000;background:var(--bg);color:var(--ink);overflow-y:auto}#cmpPage .top{position:sticky;top:0;z-index:1;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-size:20px}#cmpClose{border:2px solid #fff;background:none;color:#fff;font-size:16px}#cmpPage .wrap{padding-bottom:40px}#cmpSum{background:var(--soft);border-radius:12px;padding:12px 14px;margin:16px 0 0}
+#prn{display:none}
+@media print{:root{color-scheme:light}body{padding:0;font-size:12pt}body>*:not(#prn){display:none!important}#prn{display:block}#prn h1{font-size:18pt}#prn h2{font-size:13pt;margin:16pt 0 4pt}#prn table{width:100%;border-collapse:collapse}#prn th,#prn td{border:1px solid #999;padding:4pt 6pt;text-align:left;font-size:10.5pt}#prn tr{break-inside:avoid}}
 @media (prefers-reduced-motion:reduce){#view{transition:none}}
 </style>
 </head>
@@ -176,6 +181,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
 <main class="wrap">
   <div id="oldB" hidden><div id="oldTx"></div><div class="row"><button type="button" id="oldDel" style="flex:1">Sil ve yeni okutma</button><button type="button" id="oldKeep" style="flex:1">Kalsın</button></div></div>
   <div id="ofB" hidden></div>
+  <div id="memB" role="alert" hidden></div>
   <div id="trial" hidden><div id="trialTx"></div><div class="row"><a class="waL" href="#" target="_blank" rel="noopener" style="flex:1">İletişime geç</a><button type="button" id="trialPw" style="flex:1">Şifre gir</button></div></div>
   <div id="view" aria-live="polite">
     <div id="idle">
@@ -199,6 +205,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   </div>
   <div class="qbox" id="qBox"><input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Okunanlarda ara: ilaç adı, barkod, seri, parti"><button type="button" id="qClr" aria-label="Aramayı temizle" hidden>×</button></div>
   <p class="qinfo" id="qInfo" hidden></p>
+  <div class="row" id="cmpRow" hidden><button type="button" id="cmpBtn">Geçen sayımla karşılaştır</button></div>
   <div id="pList"></div>
   <div id="pSum" hidden></div>
   <div id="pExp" hidden>
@@ -320,6 +327,8 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p>Uygulamanın sayım kayıtlarını toplayan bir sunucusu yoktur. Aşağıdakiler uygulama sahibine kendiliğinden gönderilmez:</p>
   <ul>
     <li>Okutulan karekodlar, okutma tarihleri, ilaç adları ve ayarlar.</li>
+    <li>Silinen sayımlardan ilaç adetleri, tarih ve sayımı yapanın adı (en çok 6 sayım). Sonraki sayımla karşılaştırmak içindir; Özet sekmesindeki karşılaştırma ekranından silinir.</li>
+    <li>Sitede, internetsiz açılabilsin diye sayfanın ve ilaç listelerinin kopyası.</li>
     <li>Sayımı yapan kişinin adı. Paylaştığınız dosyanın adına ve yedek dosyasına da yazılır.</li>
     <li>Cihaz kodu, şifre ve deneme sürümü kaydı. Cihaz kodu sitede rastgele bir sayı ile ekran boyutu, işlemci sayısı, platform ve saat diliminden; Android uygulamasında telefonun Android kimliğinden geri çevrilemeyen bir özetle üretilir.</li>
     <li>Eczacının telefonunda, izin verdiği çalışanların adı, cihaz kodu ve izin tarihleri; izinli telefonda eczanenin adı.</li>
@@ -339,7 +348,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <h3>Kullanılan dış hizmetler</h3>
   <p>Uygulama sahibi bu bilgileri satmaz ve reklam için kullanmaz. Uygulama aşağıdaki hizmetlerle çalışır; bunların sunucuları yurt dışında olabilir:</p>
   <ul>
-    <li><b>GitHub:</b> Site, ilaç listesi ve Android güncellemeleri buradan gelir. GitHub, bağlanan cihazın IP adresini güvenlik için kaydeder.</li>
+    <li><b>GitHub:</b> Site, ilaç listesi, geri çekme listesi ve Android güncellemeleri buradan gelir. GitHub, bağlanan cihazın IP adresini güvenlik için kaydeder.</li>
     <li><b>Google ML Kit (Android):</b> Karekodu telefonda okur. Google'a cihaz modeli, Android ve uygulama sürümü, kuruluma özel bir kimlik, performans ve hata bilgisi gönderebilir.</li>
     <li><b>Google Block Store (Android):</b> Deneme başlangıcı, paylaşılan karekodların kısa özetleri ile verilen izinlerin cihaz kodu, tarihi ve uzatılıp uzatılmadığı saklanır; çalışan adı saklanmaz. Google yedeklemesi açıksa uygulama silinse de geri gelebilir.</li>
     <li><b>WhatsApp:</b> Yalnızca siz iletişim ya da gönderme düğmesine basıp mesajı yollarsanız.</li>
@@ -385,7 +394,7 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
 </div>
   <h2>Künye ve iletişim</h2>
   <p><b>Eczane İlaç Sayım</b><br>Uygulama sahibi ve veri sorumlusu: İsmail Emre SÜRMELİ<br>Şehir: Samsun<br>E-posta: <a href="mailto:bliesnd@gmail.com">bliesnd@gmail.com</a><br>WhatsApp: <a href="https://wa.me/bliestz" target="_blank" rel="noopener">@bliestz</a></p>
-  <p class="hint">Son güncelleme: 29 Aralık 2026</p>
+  <p class="hint">Son güncelleme: 31 Aralık 2026</p>
 </div></div>
 
 <dialog id="dPick"><div class="dlg">
@@ -416,6 +425,30 @@ p.lgL,#intro p.lgL,#whoAsk p.lgL{margin:12px 0 0;text-align:center;color:var(--m
   <p class="hint">Bu barkoddaki bütün kutular bu adla yazılır ve ad bu cihazda hatırlanır.</p>
   <div class="row"><button id="nmNo" type="button">Vazgeç</button><button class="pri" id="nmSave" type="button">Kaydet</button></div>
 </div></dialog>
+
+<dialog id="dRaf"><div class="dlg">
+  <h2 id="rfT"></h2>
+  <input id="rfIn" type="text" autocomplete="off" maxlength="24" aria-label="Raf adı" placeholder="Örneğin A rafı">
+  <div class="rfc" id="rfC"></div>
+  <p class="hint">Bu ad listede ve paylaşılan dosyanın adında görünür. Dosyanın içi değişmez.</p>
+  <div class="row"><button id="rfNo" type="button">Vazgeç</button><button class="pri" id="rfOk" type="button">Kaydet</button></div>
+</div></dialog>
+
+<div id="cmpPage" role="dialog" aria-modal="true" aria-label="Sayım karşılaştırma" hidden><div class="top"><b>Karşılaştır</b><button type="button" id="cmpClose">Kapat</button></div><div class="wrap">
+  <h3>Hangi sayımla karşılaştırılsın?</h3>
+  <div class="pk" id="cmpL"></div>
+  <div class="row"><button type="button" id="cmpFile">Eski sayım dosyası seç (.txt)</button></div>
+  <input id="cmpIn" type="file" accept=".txt,text/plain" multiple hidden>
+  <div id="cmpOut" hidden>
+    <p id="cmpSum"></p>
+    <div class="row"><button type="button" class="pri" id="cmpShare">Sonucu paylaş</button></div>
+    <label class="chk"><input type="checkbox" id="cmpAll"> Değişmeyenleri de göster</label>
+    <div id="cmpR"></div>
+  </div>
+  <div class="row"><button type="button" class="del" id="cmpDel">Saklanan eski adetleri sil</button></div>
+</div></div>
+
+<div id="prn"></div>
 
 <dialog id="dAsk"><div class="dlg">
   <h2 id="aTitle"></h2><p id="aTxt"></p>
@@ -449,9 +482,61 @@ const $ = s => document.querySelector(s);
 const KEY = 'ilacSayim.v1', NKEY = 'ilacSayim.names.v1', SKEY = 'ilacSayim.set.v4';
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-let items = store.get(KEY, []);
+/* Okunan kutular sıkı biçimde saklanır (KEY2): her kutu bir satır, "ham metin TAB okuyucu TAB zaman TAB okutma".
+   Barkod, seri, tarih ve parti açılışta ham metinden yeniden çıkarılır; böylece aynı yere yaklaşık 4 kat kutu sığar.
+   Ham metinden aynen çıkarılamayan kayıt satıra JSON olarak yazılır. Eski kayıt (KEY) ilk açılışta çevrilir. */
+const KEY2 = 'ilacSayim.v2', FMTS = { d: 'data_matrix', D: 'DataMatrix', '': '' };
+const lineOf = new WeakMap();
+function pack(o) {
+  let l = lineOf.get(o);
+  if (l && l.b === o.b) return l.s;
+  let t = '';
+  try {
+    const n = typeof o.raw === 'string' && !/[\t\n\r]/.test(o.raw) && o.raw[0] !== '{' && decode(o.raw, o.fmt || '');
+    if (n && Number.isInteger(o.t) && Number.isInteger(o.b) && ['k', 'gtin', 'sn', 'exp', 'lot', 'type', 'raw'].every(x => (n[x] || '') === (o[x] || ''))) {
+      const f = Object.keys(FMTS).find(x => FMTS[x] === (o.fmt || ''));
+      t = [o.raw, f === undefined ? '=' + o.fmt : f, o.t.toString(36), o.b.toString(36)].join('\t');
+    }
+  } catch (e) {}
+  if (!t) t = JSON.stringify(o);
+  lineOf.set(o, { b: o.b, s: t });
+  return t;
+}
+function unpack(s) {
+  const out = [];
+  for (const l of s.split('\n')) {
+    if (!l) continue;
+    try {
+      if (l[0] === '{') { out.push(JSON.parse(l)); continue; }
+      const [raw, f, t, b] = l.split('\t');
+      const o = decode(raw, f[0] === '=' ? f.slice(1) : FMTS[f] || '');
+      if (!o) continue;
+      o.t = parseInt(t, 36); o.b = parseInt(b, 36);
+      lineOf.set(o, { b: o.b, s: l }); out.push(o);
+    } catch (e) {}
+  }
+  return out;
+}
+function saveItems() { try { localStorage.setItem(KEY2, items.map(pack).join('\n')); return true; } catch (e) { return false; } }
+let items = [];
+function loadItems() {
+  let v2 = null, v1 = null;
+  try { v2 = localStorage.getItem(KEY2); v1 = localStorage.getItem(KEY); } catch (e) { return; }
+  items = v2 ? unpack(v2) : [];
+  if (v1 === null) return;
+  // Eski kayıt varsa (ilk açılış ya da arada eski sürüm açılmış) eklenir, sonra kaldırılır
+  let old = null;
+  try { old = JSON.parse(v1); } catch (e) {}
+  if (!Array.isArray(old)) return;
+  const have = new Set(items.map(o => o.k));
+  items = items.concat(old.filter(o => o && o.k && !have.has(o.k)));
+  if (items.some(o => !o.b)) return; // çok eski kayıt: okutması aşağıda verilir, sonraki açılışta çevrilir
+  if (saveItems()) { try { localStorage.removeItem(KEY); } catch (e) {} return; }
+  // İki kopya birden sığmıyor: önce eskisi kaldırılır, yenisi yazılamazsa geri konur
+  try { localStorage.removeItem(KEY); if (!saveItems()) { localStorage.removeItem(KEY2); localStorage.setItem(KEY, v1); } } catch (e) {}
+}
 let names = store.get(NKEY, {});
 let base = {}, baseInfo = null;
 // İnternet zayıfsa liste inmeyebilir; adlar boş kalmasın diye birkaç kez yeniden denenir.
@@ -459,19 +544,34 @@ const catGet = n => fetch('ilaclar.json').then(r => r.ok ? r.json() : Promise.re
 const catReady = catGet(0).then(j => {
   if (j && j.d) { base = j.d; baseInfo = j.info; if (typeof render === 'function') render(); if (typeof drawList === 'function') drawList(); }
 }).catch(() => {});
+/* TİTCK geri çekme listesi (geri-cekme.json, .github/scripts/geri_cekme.py üretir). Duyurularda barkod yok:
+   eşleştirme parti numarası + son kullanma ayı. Sonra gelen iptal duyurusu ('K') partiyi listeden düşürür. */
+let recalls = new Map(), recInfo = null;
+const lotKey = (lot, ym) => lot.toUpperCase().replace(/[^A-Z0-9]/g, '') + '|' + ym;
+function setRecalls(j) {
+  recalls = new Map(); recInfo = j.info;
+  for (const r of j.d) for (const [lot, ym, n] of r.p) {
+    if (r.s === 'K') recalls.delete(lotKey(lot, ym)); else recalls.set(lotKey(lot, ym), { n, t: r.t, u: r.u });
+  }
+}
+const recOf = o => recalls.size && o && o.lot && o.exp ? recalls.get(lotKey(o.lot, o.exp.slice(0, 4))) : undefined;
+const trDate = t => t.split('-').reverse().join('.');
+const recGet = n => fetch('geri-cekme.json').then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { setRecalls(j); renderExp(); })
+  .catch(() => { if (n < 5) setTimeout(() => recGet(n + 1), 3000 * (n + 1)); });
 const set = Object.assign({ lin: false, snd: true }, (({ lin, snd }) => ({ lin, snd }))(store.get('ilacSayim.set.v1', {})), store.get(SKEY, {}));
 if (set.lin === undefined) set.lin = false; if (set.snd === undefined) set.snd = true;
-const seen = new Set(items.map(i => i.k));
+const seen = new Set();
 // Tarihi geçmiş kutular sayıma (items) girmez; yalnızca SKT sekmesinde görünsün diye burada ayrı tutulur.
 const PKEY = 'ilacSayim.gecen.v1';
 let pasts = store.get(PKEY, []);
 const BKEY = 'ilacSayim.batches.v1';
 let batches = store.get(BKEY, []);
 const saveB = () => store.set(BKEY, batches);
-if (items.some(o => !o.b)) {
+function firstBatch() {
+  if (!items.some(o => !o.b)) return;
   const b0 = batches[0] || (batches.unshift({ id: 1, n: 1, t: items[0] ? items[0].t : Date.now() }), batches[0]);
   items.forEach(o => { if (!o.b) o.b = b0.id; });
-  saveB(); store.set(KEY, items);
+  saveB(); if (saveItems()) { try { localStorage.removeItem(KEY); } catch (e) {} }
 }
 function curBatch(create) {
   let b = batches[batches.length - 1];
@@ -484,7 +584,7 @@ function curBatch(create) {
 }
 const bItems = id => items.filter(o => o.b === id);
 // Her açılışta yeni okutma: son okutma açık ve doluysa kapatılır (yeni okutma ilk okumada açılır). Boşsa aynı okutmayla devam edilir.
-{
+function openingBatch() {
   const lb = batches[batches.length - 1];
   if (lb && !lb.sharedAt && !lb.closed && bItems(lb.id).length) { lb.closed = Date.now(); saveB(); }
 }
@@ -596,6 +696,34 @@ function plainTxt(o) {
   return '01' + o.gtin + (o.sn ? '21' + o.sn : '') + (o.exp ? '17' + o.exp : '') + (o.lot ? '10' + o.lot : '');
 }
 
+/* ---------- kayıtları aç (yukarıdaki ayrıştırıcı hazır olunca) ---------- */
+loadItems(); firstBatch(); items.forEach(i => seen.add(i.k)); openingBatch();
+
+/* ---------- hafıza doluluğu ---------- */
+let memLow = false, memFull = false, memN = 0, memLen = items.length;
+const MEMTX = 'Dosyaları paylaşıp sakladıktan sonra eski okutmaları silin.';
+// Tarayıcı kalan yeri söylemez: yaklaşık 3.000 kutuluk boş yer var mı diye denenir.
+function memCheck() {
+  try { localStorage.setItem('ilacSayim.yer', 'x'.repeat(200000)); memLow = false; } catch (e) { memLow = true; }
+  try { localStorage.removeItem('ilacSayim.yer'); } catch (e) {}
+  memUi();
+}
+function memUi() {
+  const m = $('#memB'); if (!m) return;
+  m.hidden = !memLow && !memFull;
+  if (m.hidden) return;
+  m.innerHTML = memFull ? '<b>Hafıza doldu, yeni kutular sayılmıyor.</b> Sayılmış kutular duruyor. ' + MEMTX
+    : '<b>Hafıza dolmak üzere.</b> 3.000 kutudan az yer kaldı. ' + MEMTX;
+}
+// Yazma başarısızsa kullanıcıya söylenir; başarılı silmeden sonra uyarı kalkar.
+function saved() {
+  const ok = saveItems();
+  if (!ok) memFull = true; else if (memFull || items.length < memLen - 1 || ++memN % 500 === 0) { memFull = false; memCheck(); }
+  memLen = items.length;
+  memUi();
+  return ok;
+}
+
 /* ---------- geri bildirim ---------- */
 let actx = null;
 function beep(f, ms, n) {
@@ -647,20 +775,35 @@ function add(raw, fmt, quietDup) {
   o.t = Date.now();
   if (expState(o) === 'gecti') return addPast(o);
   o.b = curBatch(true).id;
-  seen.add(o.k); items.push(o); dupNote.set(o.k, o.t);
-  store.set(KEY, items);
-  const ex = expState(o);
+  seen.add(o.k); items.push(o);
+  if (!saved()) {
+    // Kaydedilemeyen kutu sayılmış görünmesin
+    items.pop(); seen.delete(o.k);
+    const fresh = o.t - (dupNote.get(o.k) || 0) > 2500; dupNote.set(o.k, o.t);
+    if (fresh) { flash('exp'); beep(300, 260, 3); msg('exp', 'SAYILMADI: telefonun hafızası doldu', MEMTX); }
+    return { st: 'full', o, fresh };
+  }
+  dupNote.set(o.k, o.t);
+  const ex = expState(o), rc = recOf(o);
+  if (rc) {
+    flash('exp'); beep(300, 260, 3);
+    msg('exp', 'GERİ ÇEKİLEN PARTİ: kutuyu ayırın', 'Sayıldı: ' + (nameOf(o.gtin) || o.gtin) + ' · Parti ' + o.lot + '. TİTCK duyurusu ' + trDate(rc.t) + (rc.n ? ': ' + rc.n : '') + '. Ayrıntı SKT sekmesinde.');
+    renderSoon(); return { st: 'new', o };
+  }
   if (ex) {
     flash('exp'); beep(300, 260, 3);
     msg('exp', 'Son kullanma tarihi yaklaşıyor: ' + expTxt(o.exp), 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : '') + (o.sn ? ' · Seri ' + o.sn : ''));
-    render(); return { st: 'new', o };
+    renderSoon(); return { st: 'new', o };
   }
   flash('ok'); beep(1250, 110);
   const warn = o.type === 'diger' ? 'Karekod biçimi tanınmadı, ham metin olarak kaydedildi.' : !o.valid ? 'Uyarı: barkod kontrol hanesi tutmuyor.' : '';
   msg(warn ? 'err' : 'ok', 'Sayıldı' + (nameOf(o.gtin) ? ': ' + nameOf(o.gtin) : ''), warn || plainTxt(o));
-  render();
+  renderSoon();
   return { st: 'new', o };
 }
+// Çok kutu varken her okumada bütün liste yeniden çizilmez; kamera kapanınca çizilir.
+let renderDue = false;
+function renderSoon() { if (mode && items.length > 3000) renderDue = true; else render(); }
 function keepPast(o) {
   if (pasts.some(p => p.k === o.k)) return;
   pasts.push({ k: o.k, gtin: o.gtin, sn: o.sn, exp: o.exp, lot: o.lot, raw: o.raw, t: o.t });
@@ -682,18 +825,20 @@ function addPast(o) {
 function delBatch(id) {
   const b = batches.find(x => x.id === id); if (!b) return;
   const n = bItems(id).length;
-  ask('Okutma ' + b.n + ' silinsin mi?', n + ' kutunun kaydı bu cihazdan silinecek. Diğer okutmalar kalır.', () => {
+  ask(bLab(b) + ' silinsin mi?', n + ' kutunun kaydı bu cihazdan silinecek. Diğer okutmalar kalır.', () => {
+    const gone = bItems(id);
     items = items.filter(o => { if (o.b === id) { seen.delete(o.k); return false; } return true; });
     batches = batches.filter(x => x !== b);
-    store.set(KEY, items); saveB(); render();
-    msg('', 'Okutma ' + b.n + ' silindi', '');
+    saved(); saveB(); render();
+    if (b.sharedAt) archive(gone);
+    msg('', bLab(b) + ' silindi', '');
   });
 }
 function removeAt(idx) {
   const [o] = items.splice(idx, 1);
   if (!o) return;
-  seen.delete(o.k); store.set(KEY, items); render();
-  toast('Silindi: ' + (nameOf(o.gtin) || o.gtin || o.raw), () => { items.splice(idx, 0, o); seen.add(o.k); store.set(KEY, items); render(); });
+  seen.delete(o.k); saved(); render();
+  toast('Silindi: ' + (nameOf(o.gtin) || o.gtin || o.raw), () => { items.splice(idx, 0, o); seen.add(o.k); saved(); render(); });
 }
 
 /* ---------- görünüm ---------- */
@@ -726,8 +871,10 @@ function qHit(o, ws) {
   const h = fold([nameOf(o.gtin), o.gtin, o.sn, o.lot, o.raw && o.raw.split(GS).join(''), o.exp && expTxt(o.exp)].filter(Boolean).join(' '));
   return ws.every(w => h.includes(w));
 }
-function bNo(id) { const b = batches.find(x => x.id === id); return b ? b.n : '?'; }
+// Okutmanın görünen adı: raf adı verildiyse "A rafı · Okutma 3"
+function bLab(b) { return b ? (b.nm ? b.nm + ' · ' : '') + 'Okutma ' + b.n : 'Okutma ?'; }
 function render() {
+  renderDue = false;
   try { oldUi(); } catch (e) {}
   const qw = qWords(), qOn = qw.length > 0;
   const qItems = qOn ? items.filter(o => qHit(o, qw)) : items, qSet = qOn ? new Set(qItems) : null;
@@ -738,7 +885,7 @@ function render() {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const cb = curBatch(false);
   $('#nBox').textContent = cb ? bItems(cb.id).length : 0;
-  $('#nBoxL').textContent = 'Okutma ' + (cb ? cb.n : ((batches[batches.length - 1] || { n: 0 }).n + 1));
+  $('#nBoxL').textContent = cb && cb.nm ? cb.nm : 'Okutma ' + (cb ? cb.n : ((batches[batches.length - 1] || { n: 0 }).n + 1));
   const row = (o, i) => {
     const d = expDate(o.exp), past = d && d < today;
     return '<li><div><div class="meta">' +
@@ -754,10 +901,10 @@ function render() {
     if (qOn && !its.length) return '';
     if (!its.length && (b.sharedAt || b.closed)) return '';
     const lim = showAll ? its : its.slice(0, 150);
-    return '<details class="bt"' + (qOn || b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">Okutma ' + b.n + '</span>' +
+    return '<details class="bt"' + (qOn || b === cb || (!cb && b === batches[batches.length - 1]) ? ' open' : '') + '><summary><span class="bn">' + esc(b.nm || 'Okutma ' + b.n) + '</span>' + (b.nm ? '<span class="bc">Okutma ' + b.n + '</span>' : '') +
       '<span class="bc">' + its.length + ' kutu</span>' +
       '<span class="bs ' + (b.sharedAt ? 'sh' : b.closed ? 'cl' : 'op') + '">' + (b.imp ? 'Dosyadan: ' + esc(b.imp) : b.sharedAt ? 'Paylaşıldı ' + esc(hm(b.sharedAt)) : b.closed ? 'Bitti, paylaşılmadı' : 'Devam ediyor') + '</span></summary>' +
-      '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
+      '<div class="bact"><button type="button" class="bshare" data-b="' + b.id + '">' + (b.sharedAt ? 'Tekrar paylaş' : 'Paylaş') + '</button><button type="button" class="bname" data-b="' + b.id + '">' + (b.nm ? 'Adı değiştir' : 'Raf adı ver') + '</button><button type="button" class="bdel del" data-b="' + b.id + '">Bu okutmayı sil</button></div>' +
       (its.length ? grouped(lim).map(([g, arr]) => '<div class="grp"><div class="gh">' + nmBtn(g) + '<span class="gc">' + arr.length + ' kutu</span></div><ul class="list">' + arr.map(o => row(o, idx.get(o))).join('') + '</ul></div>').join('') : '<p class="empty">Bu okutmada henüz kutu yok.</p>') +
       (its.length > lim.length ? '<button type="button" id="more">Tümünü göster (' + its.length + ')</button>' : '') + '</details>';
   }).join('');
@@ -770,7 +917,7 @@ function render() {
       (o.sn ? '<span>Seri ' + esc(o.sn) + '</span>' : '<span>' + esc(plainTxt(o)) + '</span>') +
       (o.exp ? '<span' + (past ? ' class="bad"' : '') + '>SKT ' + esc(expTxt(o.exp)) + (past ? ' (geçmiş)' : '') + '</span>' : '') +
       (o.lot ? '<span>Parti ' + esc(o.lot) + '</span>' : '') +
-      '<span>Okutma ' + esc(bNo(o.b)) + (o.t ? ' · ' + esc(hm(o.t)) : '') + '</span></li>'; }).join('') +
+      '<span>' + esc(bLab(batches.find(x => x.id === o.b))) + (o.t ? ' · ' + esc(hm(o.t)) : '') + '</span></li>'; }).join('') +
       (arr.length > lim.length ? '<li>… ve ' + (arr.length - lim.length) + ' kutu daha</li>' : '') + '</ul>';
   };
   $('#pSum').innerHTML = gs.length ? '<ul class="list">' + gs.map(e =>
@@ -809,12 +956,30 @@ $('#pList').addEventListener('click', e => {
   if (b.classList.contains('nmb')) { editName(b.dataset.g); return; }
   if (b.id === 'more') { showAll = true; render(); return; }
   if (b.classList.contains('bshare')) { openDone(+b.dataset.b); return; }
+  if (b.classList.contains('bname')) { nameBatch(+b.dataset.b); return; }
   if (b.classList.contains('bdel')) { delBatch(+b.dataset.b); return; }
   if (b.dataset.i) removeAt(+b.dataset.i);
 });
+function nameBatch(id) {
+  const b = batches.find(x => x.id === id); if (!b) return;
+  const used = [...new Set(batches.map(x => x.nm).filter(Boolean).concat(['A rafı', 'B rafı', 'C rafı', 'Buzdolabı', 'Çekmece', 'Vitrin', 'Depo']))].slice(0, 10);
+  $('#rfT').textContent = 'Okutma ' + b.n + ' nerede sayıldı?';
+  $('#rfIn').value = b.nm || '';
+  $('#rfC').innerHTML = used.map(n => '<button type="button">' + esc(n) + '</button>').join('');
+  $('#dRaf').showModal();
+  $('#rfOk').onclick = () => {
+    const v = $('#rfIn').value.trim().replace(/\s+/g, ' ');
+    if (v) b.nm = v; else delete b.nm;
+    saveB(); render(); $('#dRaf').close();
+  };
+}
+$('#rfC').onclick = e => { const b = e.target.closest('button'); if (b) { $('#rfIn').value = b.textContent; $('#rfOk').click(); } };
+$('#rfIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#rfOk').click(); } });
+$('#rfNo').onclick = () => $('#dRaf').close();
 function tab(w) {
   [['List', 'l'], ['Sum', 's'], ['Exp', 'e']].forEach(([id, k]) => { $('#t' + id).setAttribute('aria-selected', k === w); $('#p' + id).hidden = k !== w; });
   const qs = w === 'l' || w === 's';
+  $('#cmpRow').hidden = w !== 's';
   $('#qBox').hidden = !qs; $('#qInfo').hidden = !qs || !qWords().length;
 }
 let qT = 0;
@@ -844,16 +1009,54 @@ function renderExp() {
     '<div class="exd"><b>' + esc(expTxt(e.exp)) + '</b><small>' + left(e) + '</small><span class="qty">' + e.n + '</span></div></li>';
   const sec = (t, cls, arr, empty) => '<h3 class="exh ' + cls + '">' + t + ' <span>' + arr.reduce((a, e) => a + e.n, 0) + ' kutu</span></h3>' +
     (arr.length ? '<ul class="list">' + arr.map(li).join('') + '</ul>' : '<p class="empty">' + empty + '</p>');
-  const alarm = past.concat(soon).reduce((a, e) => a + e.n, 0);
+  const rm = new Map(); let recN = 0;
+  for (const o of items.concat(out)) {
+    const rc = recOf(o); if (!rc) continue;
+    const k = (o.gtin || '') + '|' + o.lot + '|' + o.exp, e = rm.get(k) || { gtin: o.gtin, lot: o.lot, exp: o.exp, rc, n: 0 };
+    const d = expDate(o.exp); e.n++; rm.set(k, e); if (d > lim) recN++;
+  }
+  const recs = [...rm.values()];
+  expRows = { recs, past, soon, days: $('#expDays').selectedOptions[0].textContent };
+  const recLi = e => '<li class="ex gecti"><div>' + nmBtn(e.gtin) + '<div class="meta"><span>Parti ' + esc(e.lot) + '</span><span>SKT ' + esc(expTxt(e.exp)) + '</span><span>Duyurudaki ad: ' + esc(e.rc.n || '-') + '</span></div>' +
+    '<a class="rl" href="https://www.titck.gov.tr/duyuru/' + encodeURIComponent(e.rc.u) + '" target="_blank" rel="noopener">TİTCK duyurusu, ' + esc(trDate(e.rc.t)) + '</a></div><div class="qty">' + e.n + '</div></li>';
+  const alarm = recN + past.concat(soon).reduce((a, e) => a + e.n, 0);
   $('#tExp').textContent = 'SKT' + (alarm ? ' (' + alarm + ')' : '');
   const noExp = items.filter(o => !o.exp).length;
   $('#expBody').innerHTML = !items.length && !out.length ? '<p class="empty">Henüz okunan kutu yok.</p>' :
+    (recs.length || past.length || soon.length ? '<div class="row"><button type="button" id="exShare">Listeyi paylaş</button>' + (AB ? '' : '<button type="button" id="exPrint">Yazdır</button>') + '</div>' : '') +
+    (recs.length ? '<h3 class="exh gecti">Geri çekilen partiler <span>' + recs.reduce((a, e) => a + e.n, 0) + ' kutu</span></h3><p class="hint">Parti numarası ve son kullanma tarihi TİTCK duyurusuyla eşleşti. Kutuları ayırın, ilaç adını duyurudan kontrol edin.</p><ul class="list">' + recs.map(recLi).join('') + '</ul>' : '') +
     sec('Tarihi geçenler', 'gecti', past, 'Tarihi geçmiş ilaç yok.') +
     (out.length ? '<p class="hint">Tarihi geçmiş kutular okutulunca uyarı verilir; sayıma ve paylaşılan dosyaya eklenmez.</p><button type="button" id="pastClr" class="del">Sayılmayan tarihi geçmişler listesini temizle</button>' : '') +
     sec('Yaklaşanlar (' + $('#expDays').selectedOptions[0].textContent + ')', 'yak', soon, 'Bu süre içinde tarihi dolacak ilaç yok.') +
-    (noExp ? '<p class="hint">' + noExp + ' kutunun karekodunda son kullanma tarihi yok (örneğin çizgi barkod).</p>' : '');
+    (noExp ? '<p class="hint">' + noExp + ' kutunun karekodunda son kullanma tarihi yok (örneğin çizgi barkod).</p>' : '') +
+    '<p class="hint">' + (recInfo ? 'Geri çekme kontrolü: TİTCK duyuruları, ' + trDate(recInfo.date) + (Date.now() - new Date(recInfo.date) > 21 * 864e5 ? ' (liste eski olabilir)' : '') + '. Partisi yazılmayan duyurular ve geçici satış durdurmaları bu kontrole girmez.' : 'Geri çekme listesi henüz inmedi; internet gelince kontrol edilir.') + '</p>';
+}
+let expRows = null;
+const today10 = () => { const d = new Date(); return pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + '.' + d.getFullYear(); };
+function expSecs() {
+  const x = expRows, lot = e => e.lots.size ? ' · Parti ' + [...e.lots].join(', ') : '', nm = e => nameOf(e.gtin) || e.gtin || 'Adı bilinmiyor';
+  return [
+    ['Geri çekilen partiler', x.recs.map(e => [nm(e), e.n, expTxt(e.exp), 'Parti ' + e.lot])],
+    ['Tarihi geçenler', x.past.map(e => [nm(e), e.n, expTxt(e.exp), lot(e).slice(3) + (e.no ? (e.lots.size ? ', ' : '') + 'sayılmadı' : '')])],
+    ['Tarihi yaklaşanlar (' + x.days + ')', x.soon.map(e => [nm(e), e.n, expTxt(e.exp), lot(e).slice(3)])]
+  ].filter(s => s[1].length).map(([t, r]) => [t + ': ' + r.reduce((a, e) => a + e[1], 0) + ' kutu', r]);
+}
+async function shareText(title, text) {
+  try { if (!navigator.share) throw 0; await navigator.share({ title, text }); }
+  catch (e) {
+    if (e && e.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(text); toast('Liste kopyalandı, WhatsApp\'a yapıştırabilirsiniz.'); } catch (x) { toast('Bu tarayıcıda paylaşılamadı.'); }
+  }
+}
+const exShare = () => shareText('SKT listesi', 'SKT listesi · ' + today10() + '\n' + expSecs().map(([t, r]) => '\n*' + t + '*\n' + r.map(e => '- ' + e[0] + ': ' + e[1] + ' kutu, SKT ' + e[2] + (e[3] ? ', ' + e[3] : '')).join('\n')).join('\n'));
+function exPrint() {
+  $('#prn').innerHTML = '<h1>SKT listesi</h1><p>' + esc([today10(), set.who].filter(Boolean).join(' · ')) + '</p>' + expSecs().map(([t, r]) => '<h2>' + esc(t) + '</h2><table><thead><tr><th>İlaç</th><th>Kutu</th><th>SKT</th><th>Parti</th></tr></thead><tbody>' +
+    r.map(e => '<tr><td>' + esc(e[0]) + '</td><td>' + e[1] + '</td><td>' + esc(e[2]) + '</td><td>' + esc(e[3].replace(/^Parti /, '')) + '</td></tr>').join('') + '</tbody></table>').join('');
+  window.print();
 }
 $('#pExp').addEventListener('click', e => {
+  if (e.target.closest('#exShare')) { exShare(); return; }
+  if (e.target.closest('#exPrint')) { exPrint(); return; }
   if (!e.target.closest('#pastClr')) return;
   ask('Liste temizlensin mi?', 'Tarihi geçtiği için sayılmayan ' + pasts.length + ' kutunun listesi bu cihazdan silinecek. Sayım değişmez.', () => { clearPast(); renderExp(); });
 });
@@ -956,6 +1159,7 @@ function openScr(m) {
 function closeScr() {
   stopCam(); mode = null; scr.hidden = true; document.body.style.overflow = '';
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  if (renderDue) render();
   sessEnd();
 }
 function sessEnd() {
@@ -990,14 +1194,14 @@ function drawMarks() {
     const ps = m.pts.map(p => P(p.x / mediaSc * f.s + f.ox, p.y / mediaSc * f.s + f.oy));
     let x0 = Math.min(...ps.map(p => p.x)), x1 = Math.max(...ps.map(p => p.x)), y0 = Math.min(...ps.map(p => p.y)), y1 = Math.max(...ps.map(p => p.y));
     const pad = Math.max(6, (x1 - x0) * 0.12); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
-    const col = m.exp ? '#ef4444' : m.st === 'new' ? '#22c55e' : '#f59e0b';
+    const col = m.exp || m.rec || m.st === 'full' ? '#ef4444' : m.st === 'new' ? '#22c55e' : '#f59e0b';
     octx.lineWidth = 4; octx.strokeStyle = col; octx.fillStyle = m.exp ? 'rgba(239,68,68,.28)' : m.st === 'new' ? 'rgba(34,197,94,.22)' : 'rgba(245,158,11,.18)';
     octx.beginPath(); octx.roundRect ? octx.roundRect(x0, y0, x1 - x0, y1 - y0, 8) : octx.rect(x0, y0, x1 - x0, y1 - y0); octx.fill(); octx.stroke();
-    const lab = (m.st === 'new' ? '✓ Sayıldı' : m.st === 'past' ? 'SAYILMADI' : 'Zaten sayılmış') + (m.exp === 'gecti' ? ' · SKT geçmiş' : m.exp === 'yakin' ? ' · SKT yakın' : '');
+    const lab = (m.st === 'new' ? '✓ Sayıldı' : m.st === 'past' ? 'SAYILMADI' : m.st === 'full' ? 'SAYILMADI · hafıza dolu' : 'Zaten sayılmış') + (m.rec ? ' · GERİ ÇEKİLDİ' : '') + (m.exp === 'gecti' ? ' · SKT geçmiş' : m.exp === 'yakin' ? ' · SKT yakın' : '');
     octx.font = '600 13px "Hanken Grotesk",system-ui,sans-serif';
     const tw = octx.measureText(lab).width + 12, ly = y0 - 24 < 0 ? y1 + 2 : y0 - 24;
     octx.fillStyle = col; octx.fillRect(x0, ly, tw, 22);
-    octx.fillStyle = m.exp ? '#fff' : '#000'; octx.fillText(lab, x0 + 6, ly + 16);
+    octx.fillStyle = m.exp || m.rec || m.st === 'full' ? '#fff' : '#000'; octx.fillText(lab, x0 + 6, ly + 16);
   }
 }
 function process(res, quietDup) {
@@ -1007,11 +1211,15 @@ function process(res, quietDup) {
     if (!st) continue;
     const prev = seenNow.get(st.o.k);
     if (prev) continue;
-    const mk = { pts: r.pts || [], st: st.st, k: st.o.k, t: now, exp: expState(st.o) };
+    const mk = { pts: r.pts || [], st: st.st, k: st.o.k, t: now, exp: expState(st.o), rec: !!recOf(st.o) };
     // aynı kutu bu oturumda az önce yeni sayıldıysa yeşil kalsın
     if (mode === 'cam' && st.st === 'dup' && sess.keys && sess.keys.get(st.o.k) > now - 4000) mk.st = 'new';
     seenNow.set(st.o.k, mk);
-    if (st.fresh) {
+    if (st.st === 'full' && st.fresh) {
+      sess.list = sess.list.filter(x => x.pk !== 'full');
+      sess.list.unshift({ st: 'past', pk: 'full', type: 'uyari', raw: 'SAYILMADI, telefonun hafızası doldu. ' + MEMTX });
+      mk.fresh = true;
+    } else if (st.fresh) {
       // Listede uyarı satırı (Android ekranı da bu listeyi gösterir)
       (sess.past = sess.past || new Set()).add(st.o.k);
       sess.list = sess.list.filter(x => x.pk !== st.o.k);
@@ -1019,6 +1227,7 @@ function process(res, quietDup) {
       mk.fresh = true;
     }
     if (st.st === 'new') { sess.n++; sess.list.unshift(st.o); (sess.keys = sess.keys || new Map()).set(st.o.k, now); }
+    if (st.st === 'new' && mk.rec) sess.list.unshift({ st: 'past', pk: 'rec' + st.o.k, type: 'uyari', raw: 'GERİ ÇEKİLEN PARTİ, kutuyu ayırın: ' + (nameOf(st.o.gtin) || st.o.gtin) + ' · Parti ' + st.o.lot });
   }
   return [...seenNow.values()];
 }
@@ -1099,8 +1308,9 @@ function ask(title, txt, yes, yesTxt) {
 $('#aNo').onclick = () => $('#dAsk').close();
 function clearAll(after) {
   if (!items.length && !pasts.length) { msg('', 'Silinecek okuma yok', ''); return; }
-  ask('Tüm okutmalar silinsin mi?', 'Bütün okutmalardaki ' + items.length + ' kutunun kaydı' + (pasts.length ? ' ve sayılmayan tarihi geçmişler listesi' : '') + ' bu cihazdan silinecek ve sayım sıfırlanacak. Paylaşmadıysanız önce "Paylaş" düğmesiyle paylaşın.', () => {
-    items = []; batches = []; seen.clear(); dupNote.clear(); clearPast(); store.set(KEY, items); saveB(); render();
+  ask('Tüm okutmalar silinsin mi?', 'Bütün okutmalardaki ' + items.length + ' kutunun kaydı' + (pasts.length ? ' ve sayılmayan tarihi geçmişler listesi' : '') + ' bu cihazdan silinecek ve sayım sıfırlanacak. Yalnızca ilaç adetleri, sonraki sayımla karşılaştırmak için saklanır. Paylaşmadıysanız önce "Paylaş" düğmesiyle paylaşın.', () => {
+    const gone = items;
+    items = []; batches = []; seen.clear(); dupNote.clear(); clearPast(); saved(); saveB(); archive(gone); render();
     msg('', 'Sayım sıfırlandı', 'Yeni sayıma başlayabilirsiniz.');
     if (after) after();
   });
@@ -1123,7 +1333,7 @@ $('#doneBtn').onclick = () => {
   if (!bs.length) { msg('err', 'Paylaşılacak kutu yok', 'Önce ilaçları okutun, sonra "Paylaş" düğmesine basın.'); return; }
   if (bs.length === 1) { openDone(bs[0].id); return; }
   const st = b => b.imp ? 'dosyadan eklendi' : b.sharedAt ? 'paylaşıldı ' + hm(b.sharedAt) : b.closed ? 'bitti, paylaşılmadı' : 'devam ediyor';
-  $('#pkList').innerHTML = bs.slice().reverse().map(b => '<button type="button" data-b="' + b.id + '">Okutma ' + b.n + ' · ' + bItems(b.id).length + ' kutu<small>' + esc(st(b)) + '</small></button>').join('') +
+  $('#pkList').innerHTML = bs.slice().reverse().map(b => '<button type="button" data-b="' + b.id + '">' + esc(bLab(b)) + ' · ' + bItems(b.id).length + ' kutu<small>' + esc(st(b)) + '</small></button>').join('') +
     '<button type="button" class="pri" data-b="0">Hepsini birleştir · ' + items.length + ' kutu<small>' + bs.length + ' okutma tek dosyada</small></button>';
   $('#dPick').showModal();
 };
@@ -1132,10 +1342,10 @@ $('#pkNo').onclick = () => $('#dPick').close();
 $('#allBtn').onclick = () => { if (!items.length) { msg('err', 'Paylaşılacak kutu yok', ''); return; } openDone(0); };
 $('#nextBtn').onclick = () => {
   const cb = curBatch(false);
-  if (cb && !bItems(cb.id).length) { msg('', 'Okutma ' + cb.n + ' zaten açık ve boş', 'Okutmaya başlayabilirsiniz.'); return; }
+  if (cb && !bItems(cb.id).length) { msg('', bLab(cb) + ' zaten açık ve boş', 'Okutmaya başlayabilirsiniz.'); return; }
   if (cb) cb.closed = Date.now();
   const nb = curBatch(true); saveB(); render();
-  msg('ok', 'Okutma ' + nb.n + ' başladı', cb ? 'Okutma ' + cb.n + ' kaydedildi; listeden ayrıca ya da hepsiyle birlikte paylaşabilirsiniz.' : 'Okutmaya başlayabilirsiniz.');
+  msg('ok', 'Okutma ' + nb.n + ' başladı', (cb ? bLab(cb) + ' kaydedildi. ' : '') + 'Raf raf sayıyorsanız listedeki "Raf adı ver" düğmesiyle ad verebilirsiniz.');
 };
 function markShared() {
   trialCommit();
@@ -1149,7 +1359,7 @@ function markShared() {
 function openDone(bid) {
   const b = bid === 0 ? { n: 'hepsi' } : batches.find(x => x.id === bid); if (!b) return;
   let its = bid === 0 ? items.slice() : bItems(bid);
-  if (!its.length) { msg('err', 'Okutma ' + b.n + ' boş', ''); return; }
+  if (!its.length) { msg('err', bLab(b) + ' boş', ''); return; }
   const all = its.length, trial = isTrial();
   trialNew = [];
   if (trial && !AB) {
@@ -1170,9 +1380,10 @@ function openDone(bid) {
   dlgB = bid;
   fileTxt = buildText(its);
   const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
-  const name = 'okutma-' + b.n + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.txt';
+  const raf = (b.nm || '').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
+  const name = 'okutma-' + b.n + (raf ? '_' + raf : '') + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.txt';
   file = new File([fileTxt], name, { type: 'text/plain' });
-  $('#dTitle').textContent = bid === 0 ? 'Bütün okutmalar birleştirildi' : 'Okutma ' + b.n + ' hazır';
+  $('#dTitle').textContent = bid === 0 ? 'Bütün okutmalar birleştirildi' : bLab(b) + ' hazır';
   $('#dInfo').textContent = its.length + ' kutu' + (its.length < all ? ' (' + all + ' kutudan)' : '') + ', ' + groups(its).length + ' çeşit ilaç · ' + name;
   const lines = fileTxt.split('\r\n');
   $('#dPre').textContent = lines.slice(0, 40).join('\n') + (lines.length > 41 ? '\n…' : '');
@@ -1241,7 +1452,7 @@ $('#mergeIn').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = '';
   if (!fs.length) return;
   let nNew = 0, nDup = 0, nBad = 0, nPast = 0;
-  const open = curBatch(false);
+  const open = curBatch(false), before = items.slice(), beforeB = batches.slice();
   for (const f of fs) {
     const lines = (await f.text()).split(/\r?\n/);
     const b = { id: Date.now() + Math.floor(Math.random() * 1000), n: 0, t: Date.now(), imp: f.name.replace(/\.txt$/i, ''), sharedAt: Date.now() };
@@ -1261,9 +1472,61 @@ $('#mergeIn').onchange = async e => {
       nNew += c;
     }
   }
-  saveB(); store.set(KEY, items); render();
+  if (!saved()) {
+    // Yarım kalmasın: sığmayan dosyalar hiç eklenmemiş sayılır
+    items = before; batches = beforeB; seen.clear(); items.forEach(o => seen.add(o.k)); saveB(); render();
+    msg('exp', 'Dosya eklenmedi: telefonun hafızası yetmiyor', MEMTX); toast('Dosya eklenmedi: hafıza yetmiyor'); return;
+  }
+  saveB(); render();
   msg(nNew ? 'ok' : 'err', nNew + ' kutu eklendi', fs.length + ' dosya okundu' + (nDup ? ' · ' + nDup + ' kutu zaten sayılmıştı, tekrar sayılmadı' : '') + (nPast ? ' · ' + nPast + ' kutunun tarihi geçmiş, sayılmadı' : '') + (nBad ? ' · ' + nBad + ' satır tanınmadı' : ''));
   toast(nNew + ' kutu eklendi' + (nDup ? ', ' + nDup + ' tekrar atlandı' : '') + (nPast ? ', ' + nPast + ' tarihi geçmiş sayılmadı' : ''));
+};
+
+/* ---------- iki sayımı karşılaştırma ----------
+   Silinen sayımdan yalnızca ilaç adetleri saklanır (en çok 6 sayım). Aynı kutu iki kez sayılmadığı için
+   yeni sayıma başlarken eskisi silinir; karşılaştırma bu saklanan adetlerle ya da eski .txt dosyalarıyla yapılır. */
+const AKEY = 'ilacSayim.arsiv.v1';
+const countOf = list => { const c = {}; for (const o of list) { const g = o.gtin || o.raw; c[g] = (c[g] || 0) + 1; } return c; };
+function archive(list) {
+  if (list.length < 10) return;
+  const a = store.get(AKEY, []);
+  a.unshift({ t: list.reduce((x, o) => Math.max(x, o.t || 0), 0) || Date.now(), n: list.length, w: set.who || '', c: countOf(list) });
+  store.set(AKEY, a.slice(0, 6));
+}
+let cmpOld = null, cmpText = '';
+function openCmp() {
+  cmpOld = null; $('#cmpAll').checked = false; cmpUi(); $('#cmpPage').hidden = false; $('#cmpPage').scrollTop = 0; document.body.style.overflow = 'hidden';
+}
+function closeCmp() { if ($('#cmpPage').hidden) return false; $('#cmpPage').hidden = true; document.body.style.overflow = ''; return true; }
+function cmpUi() {
+  const a = store.get(AKEY, []);
+  $('#cmpL').innerHTML = a.map((x, i) => '<button type="button" data-i="' + i + '"' + (cmpOld && cmpOld.i === i ? ' class="pri"' : '') + '>' + esc(new Date(x.t).toLocaleDateString('tr-TR')) + ' · ' + x.n + ' kutu' + (x.w ? '<small>' + esc(x.w) + '</small>' : '') + '</button>').join('') ||
+    '<p class="hint">Saklanan sayım yok. Bir sayımı sildiğinizde ilaç adetleri burada saklanır. Eski sayımın .txt dosyası varsa onu da seçebilirsiniz.</p>';
+  $('#cmpDel').hidden = !a.length;
+  const box = $('#cmpOut'); box.hidden = !cmpOld; if (!cmpOld) return;
+  const now = countOf(items), was = cmpOld.c, past = countOf(pasts.filter(p => !seen.has(p.k)));
+  const all = [...new Set(Object.keys(now).concat(Object.keys(was)))].map(g => ({ g, a: was[g] || 0, b: now[g] || 0, p: past[g] || 0 })).map(e => ({ ...e, d: e.b - e.a }));
+  const ch = all.filter(e => e.d).sort((x, y) => x.d - y.d || nameOf(x.g).localeCompare(nameOf(y.g), 'tr'));
+  const nm = e => nameOf(e.g) || e.g, sg = d => (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d), tot = items.length - cmpOld.n;
+  const less = ch.filter(e => e.d < 0), more = ch.filter(e => e.d > 0), same = all.filter(e => !e.d);
+  $('#cmpSum').innerHTML = '<b>' + cmpOld.n + ' kutudan ' + items.length + ' kutuya</b> (' + (tot ? sg(tot) : 'aynı') + ')<br>' + less.length + ' ilaç azaldı, ' + more.length + ' ilaç arttı, ' + same.length + ' ilaç aynı.';
+  const li = e => '<li><div><span class="nm">' + esc(nm(e)) + '</span><div class="meta"><span>' + esc(e.g) + '</span><span>' + e.a + ' kutuydu, şimdi ' + e.b + '</span>' + (e.p ? '<span class="bad">' + e.p + ' kutunun tarihi geçmiş, sayılmadı</span>' : '') + '</div></div><div class="qty ' + (e.d < 0 ? '' : 'up') + '">' + (sg(e.d) || '0') + '</div></li>';
+  const sec = (t, r) => r.length ? '<h3>' + t + '</h3><ul class="list">' + r.map(li).join('') + '</ul>' : '';
+  $('#cmpR').innerHTML = (sec('Azalanlar', less) + sec('Artanlar', more.reverse()) || '<p class="empty">İki sayım arasında fark yok.</p>') + ($('#cmpAll').checked ? sec('Değişmeyenler', same) : '');
+  const tx = (t, r) => r.length ? '\n*' + t + '*\n' + r.map(e => '- ' + nm(e) + ': ' + e.a + ' → ' + e.b + ' (' + sg(e.d) + ')').join('\n') + '\n' : '';
+  cmpText = 'Sayım karşılaştırması · ' + today10() + '\nÖnceki: ' + cmpOld.n + ' kutu' + (cmpOld.t ? ' (' + new Date(cmpOld.t).toLocaleDateString('tr-TR') + ')' : '') + '\nŞimdi: ' + items.length + ' kutu\n' + tx('Azalanlar', less) + tx('Artanlar', more);
+}
+$('#cmpBtn').onclick = openCmp; $('#cmpClose').onclick = closeCmp; $('#cmpAll').onchange = cmpUi;
+$('#cmpShare').onclick = () => shareText('Sayım karşılaştırması', cmpText);
+$('#cmpL').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i; cmpOld = { i, ...store.get(AKEY, [])[i] }; cmpUi(); $('#cmpOut').scrollIntoView({ block: 'start' }); };
+$('#cmpDel').onclick = () => ask('Saklanan sayım adetleri silinsin mi?', 'Karşılaştırma için saklanan eski adetler bu cihazdan silinecek. Şu anki sayım değişmez.', () => { store.set(AKEY, []); cmpOld = null; cmpUi(); });
+$('#cmpFile').onclick = () => $('#cmpIn').click();
+$('#cmpIn').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+  const m = new Map();
+  for (const f of fs) for (const l of (await f.text()).split(/\r?\n/)) { const raw = lineToRaw(l), o = raw && decode(raw, ''); if (o && o.gtin) m.set(o.k, o); }
+  if (!m.size) { toast('Dosyada karekod bulunamadı.'); return; }
+  cmpOld = { i: -1, n: m.size, c: countOf([...m.values()]) }; cmpUi(); $('#cmpOut').scrollIntoView({ block: 'start' });
 };
 
 /* ---------- yedek ---------- */
@@ -1280,7 +1543,7 @@ async function saveText(name, text, type) {
 }
 $('#bkBtn').onclick = async () => {
   if (isTrial() && items.length) { ask('Deneme sürümü', 'Yedek dosyası bütün karekodları içerdiği için deneme sürümünde yedek alınamaz. Şifre için iletişime geçin.', () => { if (AB) location.href = waUrl(); else window.open(waUrl(), '_blank'); }, 'WhatsApp ile iletişime geç'); return; }
-  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set };
+  const data = { app: 'ilac-sayim', v: 1, at: Date.now(), items, pasts, batches, names, set, arch: store.get(AKEY, []) };
   const who = [set.who, helperOf()].filter(Boolean).join('_').replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '');
   const r = await saveText('ilac-sayim-yedek' + (who ? '_' + who : '') + '_' + stamp(new Date()) + '.json', JSON.stringify(data), 'application/json');
   if (r) toast(r);
@@ -1291,8 +1554,13 @@ $('#rsIn').onchange = async e => {
   let d; try { d = JSON.parse(await f.text()); } catch (err) { d = null; }
   if (!d || d.app !== 'ilac-sayim' || !Array.isArray(d.items)) { toast('Bu dosya uygulamanın yedeği değil.'); return; }
   ask('Yedek geri yüklensin mi?', 'Yedekte ' + d.items.length + ' kutu var (' + new Date(d.at).toLocaleString('tr-TR') + '). Bu telefondaki ' + items.length + ' kutuluk kayıt silinip yedekteki kayıt yüklenecek.', () => {
-    store.set(KEY, d.items); store.set(PKEY, Array.isArray(d.pasts) ? d.pasts : []); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
+    const was = items; items = d.items;
+    // Sığmazsa bu telefondaki kayıt olduğu gibi kalır
+    if (!saveItems()) { items = was; saved(); msg('exp', 'Yedek yüklenmedi: telefonun hafızası yetmiyor', 'Bu telefondaki sayım değişmedi. ' + MEMTX); toast('Yedek yüklenmedi: hafıza yetmiyor'); return; }
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    store.set(PKEY, Array.isArray(d.pasts) ? d.pasts : []); store.set(BKEY, d.batches || []); store.set(NKEY, d.names || {});
     if (d.set) store.set(SKEY, d.set);
+    if (Array.isArray(d.arch)) store.set(AKEY, d.arch);
     location.reload();
   }, 'Evet, geri yükle');
 };
@@ -1597,6 +1865,13 @@ $('#inPw').onclick = () => { $('#intro').hidden = true; openLock(); };
 // Kullanıcının göreceği her değişiklikte EN ÜSTE yeni kayıt ekle: n bir artar, maddeler kısa ve sade Türkçe olur.
 // Eski kayıtların n değerini değiştirme; telefonda en son görülen n saklanır.
 const NEWS = [
+  { n: 6, d: '31 Aralık 2026', l: [
+    'Çok kutulu sayımlar için yer yaklaşık 4 kat büyüdü. Hafıza dolmadan uyarı çıkar, kaydedilemeyen kutu sayılmış görünmez.',
+    'Site bir kez internetle açıldıktan sonra internetsiz de açılır.',
+    'Okutmalara raf adı verilebilir: listede "Raf adı ver".',
+    'SKT sekmesindeki liste paylaşılabilir, sitede yazdırılabilir.',
+    'Özet sekmesinde "Geçen sayımla karşılaştır": hangi ilaç azaldı, hangisi arttı.',
+    'TİTCK\'nın geri çektiği partiden kutu okutulunca uyarı çıkar. Kutu sayılır, SKT sekmesinde listelenir.'] },
   { n: 5, d: '29 Aralık 2026', l: [
     'Ekranın altındaki "hazırlanmıştır" yazısı kaldırıldı, listeye daha çok yer kaldı.'] },
   { n: 4, d: '26 Aralık 2026', l: [
@@ -1653,10 +1928,12 @@ try {
     if (!n || n.k === o.k) return o;
     ch = true; return Object.assign({}, o, { gtin: n.gtin, sn: n.sn, exp: n.exp, lot: n.lot, k: n.k, valid: n.valid });
   });
-  if (ch) { store.set(KEY, items); seen.clear(); items.forEach(o => seen.add(o.k)); }
+  if (ch) { saved(); seen.clear(); items.forEach(o => seen.add(o.k)); }
 } catch (e) {}
 
-render();
+render(); memCheck(); recGet(0);
+// İnternetsiz açılış (yalnız sitede): sw.js sayfayı ve listeleri telefonda saklar
+if (!AB && !window.claude && 'serviceWorker' in navigator && /^(ilacsayimi\.github\.io|localhost)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* ---------- açılışta eski okutma hatırlatması ---------- */
 function oldUi() {
   const cb = curBatch(false);
@@ -1669,8 +1946,8 @@ function oldUi() {
     const e = d ? 'de de te te te da de de da'.split(' ')[d - 1] : t ? 'da de da ta de ta te de da'.split(' ')[t / 10 - 1] : 'de';
     return n + "'" + e; };
   $('#oldTx').innerHTML = old.length === 1
-    ? '<b>Okutma ' + de(old[0].n) + '</b> <b>' + tot + ' karekod</b> duruyor. Bu sayım bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.'
-    : 'Önceki okutmalarda karekod duruyor: ' + old.map(b => '<b>Okutma ' + b.n + '</b> (' + bItems(b.id).length + ')').join(', ') + '. Bu sayımlar bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.';
+    ? '<b>' + (old[0].nm ? esc(old[0].nm) + ' · ' : '') + 'Okutma ' + de(old[0].n) + '</b> <b>' + tot + ' karekod</b> duruyor. Bu sayım bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.'
+    : 'Önceki okutmalarda karekod duruyor: ' + old.map(b => '<b>' + esc(bLab(b)) + '</b> (' + bItems(b.id).length + ')').join(', ') + '. Bu sayımlar bittiyse silebilir, yeni sayıma temiz başlayabilirsiniz.';
   box.hidden = false;
 }
 var oldDismissed = false;
@@ -1681,12 +1958,13 @@ $('#oldDel').onclick = () => {
   if (!old.length) { oldUi(); return; }
   const ids = new Set(old.map(b => b.id)), tot = old.reduce((a, b) => a + bItems(b.id).length, 0);
   const unshared = old.some(b => !b.sharedAt);
-  ask(old.length === 1 ? 'Okutma ' + old[0].n + ' silinsin mi?' : old.length + ' okutma silinsin mi?',
-    tot + ' kutunun kaydı bu cihazdan silinecek' + (unshared ? '. Bazıları henüz paylaşılmadı; gerekiyorsa önce paylaşın.' : '.') + ' Yeni okutmayla devam edilir.', () => {
+  ask(old.length === 1 ? bLab(old[0]) + ' silinsin mi?' : old.length + ' okutma silinsin mi?',
+    tot + ' kutunun kaydı bu cihazdan silinecek' + (unshared ? '. Bazıları henüz paylaşılmadı; gerekiyorsa önce paylaşın.' : '.') + ' Yalnızca ilaç adetleri, sonraki sayımla karşılaştırmak için saklanır.', () => {
+    const gone = items.filter(o => ids.has(o.b));
     items = items.filter(o => { if (ids.has(o.b)) { seen.delete(o.k); return false; } return true; });
     batches = batches.filter(b => !ids.has(b.id));
     if (!curBatch(false)) curBatch(true);
-    store.set(KEY, items); saveB(); render();
+    saved(); saveB(); archive(gone); render();
     msg('ok', 'Silindi', 'Okutma ' + curBatch(false).n + ' ile devam edebilirsiniz.');
   }, 'Evet, sil');
 };
@@ -1843,7 +2121,7 @@ try {
       ov.style.display = 'block'; ov.scrollTop = 0; document.body.style.overflow = 'hidden';
     };
     ov.querySelector('#setClose').onclick = closeSet;
-    window.__nBack = () => closeLegal() || closeNews() || closeHelp() || closeSet();
+    window.__nBack = () => closeCmp() || closeLegal() || closeNews() || closeHelp() || closeSet();
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSet(); });
     det.style.display = 'none';
     const h = document.createElement('button');
