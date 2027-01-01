@@ -12,6 +12,7 @@ import java.net.URL
  */
 object Page {
     const val LIVE = "https://ilacsayimi.github.io/index.html"
+    private val PLAY = BuildConfig.KANAL == "play"
     private const val ANCHOR = "window.__test ="
 
     private fun cache(ctx: Context) = File(ctx.filesDir, "live.html")
@@ -25,6 +26,8 @@ object Page {
     @Volatile var needRetry = false
 
     fun html(ctx: Context): String {
+        // Google Play sürümü yalnız paketin içindeki sayfayı kullanır; güncelleme Play'den gelir.
+        if (PLAY) return patch(ctx, ctx.assets.open("www/index.html").bufferedReader().use { it.readText() })
         needRetry = refresh(ctx, 4000, 10000) == FAIL
         val c = cache(ctx)
         val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)
@@ -54,6 +57,8 @@ object Page {
     fun file(ctx: Context, path: String): ByteArray? {
         val rel = path.trimStart('/')
         if (rel.isEmpty() || rel.contains("..")) return null
+        // Play sürümünde siteden yalnız veri (ilaç adları) gelir, kod gelmez
+        if (PLAY && !rel.endsWith(".json")) return try { ctx.assets.open("www/$rel").use { it.readBytes() } } catch (_: Exception) { null }
         val c = File(File(ctx.filesDir, "web"), rel)
         try {
             val con = URL(BASE + rel).openConnection() as HttpURLConnection
@@ -96,6 +101,7 @@ object Page {
 
     /** Yayındaki sayfayı indirir. FAIL / SAME (değişmemiş) / NEW (yeni kopya kaydedildi). */
     fun refresh(ctx: Context, connectMs: Int = 8000, readMs: Int = 30000): Int {
+        if (PLAY) return SAME
         var res = FAIL
         try {
             val prefs = ctx.getSharedPreferences("page", Context.MODE_PRIVATE)

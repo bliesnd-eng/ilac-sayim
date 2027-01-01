@@ -9,7 +9,7 @@ val vCode: Int = ((findProperty("vCode") as String?) ?: "1").toInt()
 
 android {
     namespace = "tr.ilacsayim"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "tr.ilacsayim"
@@ -17,6 +17,21 @@ android {
         targetSdk = 35
         versionCode = vCode
         versionName = "1.$vCode"
+    }
+
+    // site: siteden indirilen APK (GitHub'dan güncellenir). play: Google Play sürümü.
+    flavorDimensions += "kanal"
+    productFlavors {
+        create("site") {
+            dimension = "kanal"
+            buildConfigField("String", "KANAL", "\"site\"")
+        }
+        create("play") {
+            dimension = "kanal"
+            // Google Play 31 Ağustos 2026'dan beri yeni uygulamalarda API 36 istiyor
+            targetSdk = 36
+            buildConfigField("String", "KANAL", "\"play\"")
+        }
     }
 
     signingConfigs {

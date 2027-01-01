@@ -37,7 +37,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
 
       - name: İmza anahtarı
         id: keys
@@ -65,7 +65,7 @@ jobs:
           if [ -f "$RUNNER_TEMP/gradle.properties" ]; then
             while IFS= read -r l; do ARGS="$ARGS -P$l"; done < "$RUNNER_TEMP/gradle.properties"
           fi
-          gradle assembleRelease --no-daemon --stacktrace $ARGS 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle assembleSiteRelease bundlePlayRelease --no-daemon --stacktrace $ARGS 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Derleme günlüğünü kaydet
         if: always()
@@ -76,7 +76,7 @@ jobs:
         if: steps.keys.outputs.signed == '1'
         run: |
           V=1.${{ github.run_number }}
-          cp android/app/build/outputs/apk/release/app-release.apk "IlacSayim-$V.apk"
+          cp android/app/build/outputs/apk/site/release/app-site-release.apk "IlacSayim-$V.apk"
           # Sabit adlı kopya: sitedeki düğme releases/latest/download/IlacSayim.apk ile doğrudan indirir
           cp "IlacSayim-$V.apk" IlacSayim.apk
           # Yalnızca main'den çıkan sürüm "en son" olur (kullanıcılara güncelleme olarak gider); dallar ön sürüm (test).
@@ -84,9 +84,16 @@ jobs:
           gh release create "apk-v$V" "IlacSayim-$V.apk" IlacSayim.apk --target "$GITHUB_SHA" --title "İlaç Sayım $V (Android)" $KIND \
             --notes "Android uygulaması. Telefona indirip kurun (bilinmeyen kaynaklara izin vermeniz gerekebilir)."
 
+      # Google Play'e yüklenecek paket (herkese açık sürümlere konmaz)
+      - name: Google Play paketi
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-aab
+          path: android/app/build/outputs/bundle/playRelease/*.aab
+
       - name: Test APK (imzasız sürüm, yayınlanmaz)
         if: steps.keys.outputs.signed != '1'
         uses: actions/upload-artifact@v4
         with:
           name: test-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/site/release/*.apk
