@@ -1,9 +1,7 @@
-{"info":{"src": "TİTCK ilaç geri çekme duyuruları", "date": "2026-12-31"},
+{"info":{"src": "TİTCK ilaç geri çekme duyuruları", "date": "2027-01-01"},
 "d":[
 {"u": "ilac-geri-cekme-06092024110829", "t": "2024-09-06", "s": "G", "p": [["2195", "2808", "Sodyum Bikarbonat %8.4 I.V. İnfüzyonluk Çözelti"]]},
 {"u": "ilac-geri-cekme-16092024093223", "t": "2024-09-16", "s": "G", "p": [["2402056-2", "2701", "PRO-FLEKS % 0,9 Sodyum Klorür İzotonik Çözeltisi 100 ml"]]},
-{"u": "ilac-geri-cekme-19092024091547", "t": "2024-09-19", "s": "G", "p": [["2401017-3", "2612", "PRO-FLEKS % 0,9 Sodyum Klorür İzotonik Çözeltisi 100 ml"]]},
-{"u": "ilac-geri-cekme-06122024101600", "t": "2024-12-06", "s": "G", "p": [["2401021-2", "2612", "Pro-Flex % 0,9 Sodyum Klorür İzotonik Çözeltisi 150 ml"]]},
 {"u": "ilac-geri-cekme-21022025144505", "t": "2025-02-21", "s": "G", "p": [["2407272-3", "2706", "Pro-Fleks % 0,9 Sodyum Klorür İzotonik Çözeltisi 100 ml"]]},
 {"u": "ilac-geri-cekme-03102025111403", "t": "2025-10-03", "s": "G", "p": [["25156083", "2705", "Parokan 10 mg/mL IV İnfüzyonluk Çözelti"]]},
 {"u": "ilac-geri-cekme-03102025111624", "t": "2025-10-03", "s": "G", "p": [["24405023", "2705", "Gadexon Enjeksiyonluk Çözelti 8 mg/2 ml"]]},
@@ -22,5 +20,4 @@
 {"u": "ilac-geri-cekme-1", "t": "2026-12-15", "s": "G", "p": [["M2562303", "2706", "Cordalin 150 mg/3 ml I.V. Enjeksiyonluk Çözelti"]]},
 {"u": "ilac-geri-cekme-2", "t": "2026-12-15", "s": "G", "p": [["6219208", "2804", "Partemol 1g/100 mL İnfüzyon İçin Çözelti İçeren Flakon"]]}],
 "eksik":[
-{"u": "ilac-geri-cekme-05012024110135", "t": "2024-01-05", "s": "G", "p": []},
-{"u": "ilac-geri-cekme-16092024093742", "t": "2024-09-16", "s": "G", "p": []}]}
+]}
